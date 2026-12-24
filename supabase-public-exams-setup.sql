@@ -22,7 +22,7 @@ set search_path = public, pg_temp
 as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', s.id, 'name', s.name,
-    'question_count', (select count(*) from public.questions q where q.subject_id=s.id and q.is_active=true)
+    'question_count', (select count(*) from public.questions q where q.subject_id=s.id and q.is_active=true and q.question_type='mcq')
   ) order by s.name), '[]'::jsonb)
   from public.subjects s
   where s.is_published=true
