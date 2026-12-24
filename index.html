@@ -65,7 +65,7 @@
       <div>📝 <strong>إنشاء امتحان</strong><span>اختيار الأسئلة والمدة والعلامة وآلية العرض.</span></div>
       <div>📊 <strong>نتائج الطلبة</strong><span>متابعة المحاولات وتحليل النتائج وتصديرها.</span></div>
     </div>
-    <div class="locked-panel compact"><div class="lock-icon">🔐</div><h2>دخول المعلمين فقط</h2><p>تُنشأ حسابات المعلمين من حساب مدير المنصة.</p><button class="primary-btn" onclick="openLogin('teacher')">تسجيل دخول المعلم</button></div>
+    <section class="question-upload-panel"><div class="upload-heading"><div><span class="eyebrow">بنك الأسئلة</span><h2>رفع الأسئلة من ملف Excel</h2><p>ارفع ملف Excel أو CSV، راجع المعاينة، ثم أضف الأسئلة إلى البنك على هذا الجهاز.</p></div><span class="upload-icon">📤</span></div><div class="upload-controls"><label class="file-picker">اختيار ملف الأسئلة<input id="questionFile" type="file" accept=".xlsx,.xls,.csv" onchange="handleQuestionFile(event)"></label><span id="questionFileName" class="file-name">لم يتم اختيار ملف بعد</span><button id="importQuestionsBtn" class="primary-btn" type="button" onclick="importQuestionRows()" disabled>إضافة الأسئلة إلى البنك</button></div><div class="format-help"><strong>الأعمدة:</strong> المادة، نص السؤال. واختيارياً: الوحدة، الدرس، نوع السؤال، الخيار أ، الخيار ب، الخيار ج، الخيار د، الإجابة الصحيحة، العلامة، الشرح. الصف الأول لأسماء الأعمدة.</div><div id="questionUploadStatus" class="upload-status" aria-live="polite">يدعم Excel ‏(.xlsx و.xls) وCSV.</div><div id="questionPreviewWrap" class="question-preview-wrap" hidden><h3>معاينة الأسئلة <span id="questionPreviewCount"></span></h3><div class="table-scroll"><table class="question-preview"><thead><tr><th>#</th><th>المادة</th><th>السؤال</th><th>النوع</th><th>الإجابة</th><th>التحقق</th></tr></thead><tbody id="questionPreviewBody"></tbody></table></div></div><div id="savedQuestionCount" class="saved-question-count"></div><p class="local-warning">ملاحظة: الحفظ حالياً محلي وتجريبي على هذا الجهاز فقط. لن تظهر الأسئلة للمعلمين الآخرين أو الطلبة قبل ربط Supabase وتفعيل صلاحيات الدخول.</p></section><div class="locked-panel compact"><div class="lock-icon">🔐</div><h2>دخول المعلمين فقط</h2><p>تُنشأ حسابات المعلمين من حساب مدير المنصة.</p><button class="primary-btn" onclick="openLogin('teacher')">تسجيل دخول المعلم</button></div>
   </section>
 </main>
 
@@ -86,5 +86,6 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
-<script src="app.js?v=20261224-3"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="app.js?v=20261224-4"></script>
 </body></html>
