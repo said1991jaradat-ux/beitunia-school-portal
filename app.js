@@ -36,7 +36,36 @@ async function handleQuestionFile(event){
  }catch(err){status.className="upload-status error";status.textContent=err.message;document.getElementById("questionPreviewWrap").hidden=true}
 }
 function renderQuestionPreview(){const wrap=document.getElementById("questionPreviewWrap"),body=document.getElementById("questionPreviewBody");wrap.hidden=false;document.getElementById("questionPreviewCount").textContent="("+pendingQuestionRows.length+")";body.innerHTML=pendingQuestionRows.slice(0,100).map(q=>'<tr class="'+(q.issues.length?"row-error":"")+'"><td>'+q.rowNumber+'</td><td>'+qEscape(q.subject)+'</td><td>'+qEscape(q.question)+'</td><td>'+(q.type==="mcq"?"اختيار من متعدد":q.type==="true_false"?"صح وخطأ":q.type==="essay"?"مقالي":"إجابة قصيرة")+'</td><td>'+qEscape(q.answer||"—")+'</td><td>'+(q.issues.length?qEscape(q.issues.join("، ")):"سليم")+'</td></tr>').join("");if(pendingQuestionRows.length>100)body.insertAdjacentHTML("beforeend",'<tr><td colspan="6">تُعرض أول 100 نتيجة فقط.</td></tr>')}
-function importQuestionRows(){if(!pendingQuestionRows.length||pendingQuestionRows.some(q=>q.issues.length))return;const existing=JSON.parse(localStorage.getItem("beitunia_question_bank")||"[]");const added=pendingQuestionRows.map(q=>({subject:q.subject,unit_name:q.unit,lesson_name:q.lesson,unit_lesson:q.unitLesson,question_text:q.question,question_type:"mcq",options:q.options,correct_answer:q.answer,points:1,explanation:"",imported_at:new Date().toISOString()}));const all=existing.concat(added);localStorage.setItem("beitunia_question_bank",JSON.stringify(all));pendingQuestionRows=[];document.getElementById("questionPreviewWrap").hidden=true;document.getElementById("importQuestionsBtn").disabled=true;document.getElementById("questionUploadStatus").className="upload-status success";document.getElementById("questionUploadStatus").textContent="تمت إضافة "+added.length+" سؤالاً إلى بنك مادة "+added[0].subject+" المحلي.";document.getElementById("questionFile").value="";document.getElementById("questionFileName").textContent="لم يتم اختيار ملف بعد";refreshSavedQuestionCount()}
+function importQuestionRows(){if(!pendingQuestionRows.length||pendingQuestionRows.some(q=>q.issues.length))return;const existing=JSON.parse(localStorage.getItem("beitunia_question_bank")||"[]");const added=pendingQuestionRows.map(q=>({subject:q.subject,unit_name:q.unit,lesson_name:q.lesson,unit_lesson:q.unitLesson,question_text:q.question,question_type:"mcq",options:q.options,correct_answer:q.answer,points:1,explanation:"",imported_at:new Date().toISOString()}));const all=existing.concat(added);localStorage.setItem("beitunia_question_bank",JSON.stringify(all));pendingQuestionRows=[];document.getElementById("questionPreviewWrap").hidden=true;document.getElementById("importQuestionsBtn").disabled=true;document.getElementById("questionUploadStatus").className="upload-status success";document.getElementById("questionUploadStatus").textContent="تمت إضافة "+added.length+" سؤالاً إلى بنك مادة "+added[0].subject+" المحلي.";document.getElementById("questionFile").value="";document.getElementById("questionFileName").textContent="لم يتم اختيار ملف بعد";refreshSavedQuestionCount();renderQuestionBank()}
 function refreshSavedQuestionCount(){const el=document.getElementById("savedQuestionCount");if(!el)return;try{const rows=JSON.parse(localStorage.getItem("beitunia_question_bank")||"[]");el.textContent=rows.length?"إجمالي الأسئلة المحفوظة على هذا الجهاز: "+rows.length:"لا توجد أسئلة محفوظة محلياً بعد."}catch{el.textContent=""}}
 
+
+function readQuestionBank(){try{const data=JSON.parse(localStorage.getItem("beitunia_question_bank")||"[]");return Array.isArray(data)?data:[]}catch{return[]}}
+function renderQuestionBank(){
+ const body=document.getElementById("questionBankBody");if(!body)return;
+ const query=(document.getElementById("bankSearch")?.value||"").trim().toLowerCase();
+ const subject=(document.getElementById("bankSubjectFilter")?.value||"");
+ const all=readQuestionBank();
+ const visible=all.map((q,index)=>({...q,_index:index})).filter(q=>(!subject||q.subject===subject)&&(!query||[q.question_text,q.unit_lesson,q.unit_name,q.lesson_name,q.subject].join(" ").toLowerCase().includes(query)));
+ document.getElementById("bankSummary").textContent="عدد الأسئلة: "+all.length+" | المعروض: "+visible.length;
+ body.innerHTML=visible.map(q=>'<tr><td>'+(q._index+1)+'</td><td>'+qEscape(q.subject||"—")+'</td><td>'+qEscape(q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / ")||"—")+'</td><td>'+qEscape(q.question_text||"")+'</td><td>'+qEscape(q.correct_answer||"")+'</td><td><div class="bank-actions"><button type="button" onclick="editBankQuestion('+q._index+')">تعديل</button><button type="button" class="delete-question" onclick="deleteBankQuestion('+q._index+')">حذف</button></div></td></tr>').join("");
+ document.getElementById("bankEmpty").hidden=visible.length>0;
+}
+function editBankQuestion(index){
+ const rows=readQuestionBank(),q=rows[index];if(!q)return;
+ const question=prompt("تعديل نص السؤال:",q.question_text||"");if(question===null)return;if(!question.trim()){toast("لا يمكن ترك نص السؤال فارغاً.");return}
+ const labels=["A","B","C","D"];const options={...(q.options||{})};
+ for(const key of labels){const value=prompt("تعديل الخيار "+key+":",options[key]||"");if(value===null)return;if(!value.trim()){toast("يجب تعبئة الخيارات الأربعة.");return}options[key]=value.trim()}
+ const answer=prompt("اكتب نص الإجابة الصحيحة كما يظهر في أحد الخيارات:",q.correct_answer||"");if(answer===null)return;
+ if(!labels.some(key=>qNorm(options[key])===qNorm(answer))){toast("الإجابة الصحيحة يجب أن تطابق نص أحد الخيارات.");return}
+ const unitLesson=prompt("الوحدة / الدرس:",q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / "));if(unitLesson===null)return;
+ rows[index]={...q,question_text:question.trim(),options,correct_answer:answer.trim(),unit_lesson:unitLesson.trim(),unit_name:unitLesson.split("/")[0]?.trim()||"",lesson_name:unitLesson.split("/").slice(1).join("/").trim()};
+ localStorage.setItem("beitunia_question_bank",JSON.stringify(rows));renderQuestionBank();refreshSavedQuestionCount();toast("تم تحديث السؤال.");
+}
+function deleteBankQuestion(index){
+ const rows=readQuestionBank();if(!rows[index])return;
+ if(!confirm("هل أنت متأكد من حذف هذا السؤال نهائياً من البنك المحلي؟"))return;
+ rows.splice(index,1);localStorage.setItem("beitunia_question_bank",JSON.stringify(rows));renderQuestionBank();refreshSavedQuestionCount();toast("تم حذف السؤال.");
+}
 refreshSavedQuestionCount();
+renderQuestionBank();
