@@ -29,7 +29,7 @@
         <p>منصة مدرسة ذكور بيتونيا الثانوية للتعلم الإلكتروني، تجمع المواد الدراسية والامتحانات في مكان واحد.</p>
         <div class="hero-actions">
           <button class="primary-btn" onclick="showView('materials')">استكشف المواد <span>←</span></button>
-          <button class="text-btn" onclick="showView('student')">دخول الطالب للامتحانات</button>
+          <button class="text-btn" onclick="openPublicStudentPortal()">دخول الطالب للامتحانات</button>
         </div>
       </div>
       <div class="hero-art">
@@ -39,14 +39,14 @@
     </div>
     <div class="quick-grid">
       <article class="quick-card" onclick="showView('materials')"><div class="quick-icon blue">▤</div><div><h3>المواد التعليمية</h3><p>كتب وملفات وشروحات لجميع المواد.</p></div><span class="arrow">←</span></article>
-      <article class="quick-card" onclick="openLogin('student')"><div class="quick-icon green">✓</div><div><h3>الامتحانات الإلكترونية</h3><p>اختر المادة وعدد الأسئلة وابدأ مباشرة دون تسجيل دخول.</p></div><span class="arrow">←</span></article>
+      <article class="quick-card" onclick="openPublicStudentPortal()"><div class="quick-icon green">✓</div><div><h3>الامتحانات الإلكترونية</h3><p>اختر المادة وعدد الأسئلة وابدأ مباشرة دون تسجيل دخول.</p></div><span class="arrow">←</span></article>
       <article class="quick-card" onclick="showView('teacher')"><div class="quick-icon amber">✎</div><div><h3>بوابة المعلم</h3><p>إدارة بنك الأسئلة وإنشاء الامتحانات.</p></div><span class="arrow">←</span></article>
     </div>
     <section class="welcome" id="about"><div><span class="eyebrow">رسالتنا</span><h2>تعليم يفتح آفاق المستقبل</h2><p>نوفر لطلبتنا مصادر تعلم رقمية منظمة، ونمنح المعلمين أدوات تساعدهم على إعداد الاختبارات ومتابعة تقدم الطلبة.</p></div><div class="welcome-stat"><strong>12</strong><span>الصف المستهدف حالياً</span></div></section>
   </section>
 
   <section id="materials" class="view">
-    <div class="page-heading"><div><span class="eyebrow">بوابة الطالب</span><h1>المواد التعليمية</h1><p>تصفح المواد والملفات التعليمية دون الحاجة إلى تسجيل الدخول.</p></div><button class="primary-btn" onclick="openLogin('student')">الانتقال إلى الامتحانات</button></div>
+    <div class="page-heading"><div><span class="eyebrow">بوابة الطالب</span><h1>المواد التعليمية</h1><p>تصفح المواد والملفات التعليمية دون الحاجة إلى تسجيل الدخول.</p></div><button class="primary-btn" onclick="openPublicStudentPortal()">الانتقال إلى الامتحانات</button></div>
     <div class="filter-row"><input id="materialSearch" placeholder="ابحث عن مادة..." oninput="filterMaterials()"><select id="branchFilter" onchange="filterMaterials()"><option value="all">جميع الفروع</option><option value="علمي">الفرع العلمي</option><option value="أدبي">الفرع الأدبي</option><option value="مشترك">مواد مشتركة</option></select></div>
     <div id="materialGrid" class="material-grid"></div>
     <div class="notice">تعرض المنصة المواد الثماني للصف الثاني عشر الأدبي. ستُضاف الكتب والملفات التعليمية المعتمدة تباعاً بعد تجهيز محتوى كل مادة.</div>
@@ -89,5 +89,5 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="app.js?v=20261224-14"></script>
-<script src="public-exams.js?v=20261224-4"></script>
+<script src="public-exams.js?v=20261224-5"></script>
 </body></html>
