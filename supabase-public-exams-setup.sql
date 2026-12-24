@@ -89,6 +89,7 @@ as $$
 declare
   v_attempt public.public_exam_attempts%rowtype;
   v_q public.questions%rowtype;
+  v_question_id uuid;
   v_answer jsonb;
   v_correct text;
   v_score numeric(8,2):=0;
@@ -109,8 +110,8 @@ begin
     null;
   end if;
 
-  foreach v_q.id in array v_attempt.question_ids loop
-    select * into v_q from public.questions where id=v_q.id;
+  foreach v_question_id in array v_attempt.question_ids loop
+    select * into v_q from public.questions where id=v_question_id;
     v_answer:=p_answers->v_q.id::text;
     v_correct:=case when jsonb_typeof(v_q.correct_answer)='string'
       then trim(both '"' from v_q.correct_answer::text)
@@ -126,8 +127,8 @@ begin
   end loop;
 
   v_result:=jsonb_build_object('submitted',true,'score',v_score,'total',v_total,
-    'correct_count',(select count(*) from jsonb_array_elements(v_review) x where (x->>'is_correct')::boolean),
-    'wrong_count',(select count(*) from jsonb_array_elements(v_review) x where not (x->>'is_correct')::boolean),
+    'correct_count',(select count(*) from jsonb_array_elements(v_review) as item(value) where (item.value->>'is_correct')::boolean),
+    'wrong_count',(select count(*) from jsonb_array_elements(v_review) as item(value) where not (item.value->>'is_correct')::boolean),
     'review',v_review);
   update public.public_exam_attempts set submitted_at=now(),result=v_result where id=p_attempt_id;
   return v_result;
