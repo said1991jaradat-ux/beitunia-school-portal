@@ -36,16 +36,31 @@ async function handleQuestionFile(event){
  }catch(err){status.className="upload-status error";status.textContent=err.message;document.getElementById("questionPreviewWrap").hidden=true}
 }
 function renderQuestionPreview(){const wrap=document.getElementById("questionPreviewWrap"),body=document.getElementById("questionPreviewBody");wrap.hidden=false;document.getElementById("questionPreviewCount").textContent="("+pendingQuestionRows.length+")";body.innerHTML=pendingQuestionRows.slice(0,100).map(q=>'<tr class="'+(q.issues.length?"row-error":"")+'"><td>'+q.rowNumber+'</td><td>'+qEscape(q.subject)+'</td><td>'+qEscape(q.question)+'</td><td>'+(q.type==="mcq"?"اختيار من متعدد":q.type==="true_false"?"صح وخطأ":q.type==="essay"?"مقالي":"إجابة قصيرة")+'</td><td>'+qEscape(q.answer||"—")+'</td><td>'+(q.issues.length?qEscape(q.issues.join("، ")):"سليم")+'</td></tr>').join("");if(pendingQuestionRows.length>100)body.insertAdjacentHTML("beforeend",'<tr><td colspan="6">تُعرض أول 100 نتيجة فقط.</td></tr>')}
-function importQuestionRows(){if(!pendingQuestionRows.length||pendingQuestionRows.some(q=>q.issues.length))return;const existing=JSON.parse(localStorage.getItem("beitunia_question_bank")||"[]");const added=pendingQuestionRows.map(q=>({subject:q.subject,unit_name:q.unit,lesson_name:q.lesson,unit_lesson:q.unitLesson,question_text:q.question,question_type:"mcq",options:q.options,correct_answer:q.answer,points:1,explanation:"",imported_at:new Date().toISOString()}));const all=existing.concat(added);localStorage.setItem("beitunia_question_bank",JSON.stringify(all));pendingQuestionRows=[];document.getElementById("questionPreviewWrap").hidden=true;document.getElementById("importQuestionsBtn").disabled=true;document.getElementById("questionUploadStatus").className="upload-status success";document.getElementById("questionUploadStatus").textContent="تمت إضافة "+added.length+" سؤالاً إلى بنك مادة "+added[0].subject+" المحلي.";document.getElementById("questionFile").value="";document.getElementById("questionFileName").textContent="لم يتم اختيار ملف بعد";refreshSavedQuestionCount();renderQuestionBank()}
+function importQuestionRows(){if(!pendingQuestionRows.length||pendingQuestionRows.some(q=>q.issues.length))return;const existing=JSON.parse(localStorage.getItem("beitunia_question_bank")||"[]");const added=pendingQuestionRows.map(q=>({subject:q.subject,unit_name:q.unit,lesson_name:q.lesson,unit_lesson:q.unitLesson,question_text:q.question,question_type:"mcq",options:q.options,correct_answer:q.answer,points:1,explanation:"",imported_at:new Date().toISOString()}));const all=removeDuplicateQuestions(existing.concat(added));const newlyAdded=all.length-removeDuplicateQuestions(existing).length;localStorage.setItem("beitunia_question_bank",JSON.stringify(all));pendingQuestionRows=[];document.getElementById("questionPreviewWrap").hidden=true;document.getElementById("importQuestionsBtn").disabled=true;document.getElementById("questionUploadStatus").className="upload-status success";document.getElementById("questionUploadStatus").textContent="تمت إضافة "+Math.max(0,newlyAdded)+" سؤالاً جديداً، وتم تجاهل الأسئلة المكررة.";document.getElementById("questionFile").value="";document.getElementById("questionFileName").textContent="لم يتم اختيار ملف بعد";refreshSavedQuestionCount();renderQuestionBank()}
 function refreshSavedQuestionCount(){const el=document.getElementById("savedQuestionCount");if(!el)return;try{const rows=JSON.parse(localStorage.getItem("beitunia_question_bank")||"[]");el.textContent=rows.length?"إجمالي الأسئلة المحفوظة على هذا الجهاز: "+rows.length:"لا توجد أسئلة محفوظة محلياً بعد."}catch{el.textContent=""}}
 
 
 function readQuestionBank(){try{const data=JSON.parse(localStorage.getItem("beitunia_question_bank")||"[]");return Array.isArray(data)?data:[]}catch{return[]}}
+function questionFingerprint(q){
+ const o=q.options||{};
+ const opts=Array.isArray(o)?o:[o.A??o.option1??o["الخيار 1"]??"",o.B??o.option2??o["الخيار 2"]??"",o.C??o.option3??o["الخيار 3"]??"",o.D??o.option4??o["الخيار 4"]??""];
+ return [qNorm(q.subject||""),qNorm(q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / ")),qNorm(q.question_text??q.question??""),...opts.map(qNorm),qNorm(q.correct_answer??q.answer??"")].join("|");
+}
+function removeDuplicateQuestions(rows){
+ const seen=new Set();
+ return rows.filter(q=>{const key=questionFingerprint(q);if(seen.has(key))return false;seen.add(key);return true});
+}
+function cleanSavedQuestionDuplicates(){
+ const rows=readQuestionBank(),unique=removeDuplicateQuestions(rows);
+ if(unique.length!==rows.length)localStorage.setItem("beitunia_question_bank",JSON.stringify(unique));
+ return unique;
+}
+
 function renderQuestionBank(){
  const body=document.getElementById("questionBankBody");if(!body)return;
  const query=(document.getElementById("bankSearch")?.value||"").trim().toLowerCase();
  const subject=(document.getElementById("bankSubjectFilter")?.value||"");
- const all=readQuestionBank();
+ const all=cleanSavedQuestionDuplicates();
  const visible=all.map((q,index)=>({...q,_index:index})).filter(q=>(!subject||q.subject===subject)&&(!query||[q.question_text,q.unit_lesson,q.unit_name,q.lesson_name,q.subject].join(" ").toLowerCase().includes(query)));
  document.getElementById("bankSummary").textContent="عدد الأسئلة: "+all.length+" | المعروض: "+visible.length;
  body.innerHTML=visible.map(q=>'<tr><td>'+(q._index+1)+'</td><td>'+qEscape(q.subject||"—")+'</td><td>'+qEscape(q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / ")||"—")+'</td><td>'+qEscape(fullQuestion)+'</td><td>'+qEscape(fullAnswer)+'</td><td><div class="bank-actions"><button type="button" onclick="editBankQuestion('+q._index+')">تعديل</button><button type="button" class="delete-question" onclick="deleteBankQuestion('+q._index+')">حذف</button></div></td></tr>').join("");
