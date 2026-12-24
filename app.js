@@ -114,7 +114,7 @@ async function demoLogin(event){
   else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل بقاعدة البيانات المشتركة.");renderExamBuilder();showView("teacher");toast("تم تسجيل الدخول بنجاح.");}
  }catch(err){toast(err.message||"تعذر تسجيل الدخول.");}finally{button.disabled=false;}
 }
-async function signOut(){await supabaseClient.auth.signOut();currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();const locked=document.querySelector("#student .locked-panel");if(locked)locked.hidden=false;showView("student");if(typeof window.loadPublicExamSubjects==="function")window.loadPublicExamSubjects();toast("تم تسجيل الخروج. يمكنك دخول الامتحانات دون حساب.");}
+async function signOut(){try{await supabaseClient.auth.signOut();}catch(err){toast("تعذر تسجيل الخروج: "+(err.message||""));return;}currentProfile=null;remoteQuestionRows=[];window.location.replace(window.location.pathname+"?student=1&refresh=16");}
 async function restoreAuthSession(){
  if(!supabaseClient){setQuestionAccess("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");return;}
  const {data:{session}}=await supabaseClient.auth.getSession();
