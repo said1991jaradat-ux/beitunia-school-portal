@@ -174,7 +174,7 @@ begin
     where eq.exam_id=v_exam.id
   loop
     v_total := v_total + v_item.points;
-    v_answer := p_answers ->> v_item.id::text;
+    v_answer := p_answers -> v_item.id::text;
     v_correct := case
       when jsonb_typeof(v_item.correct_answer)='string' then trim(both '"' from v_item.correct_answer::text)
       else coalesce(v_item.correct_answer->>'text',v_item.correct_answer::text)
