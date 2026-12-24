@@ -1,10 +1,12 @@
 const materials=[
- {name:"اللغة العربية",branch:"أدبي",icon:"📖",desc:"النصوص والقواعد والبلاغة والتعبير"},
- {name:"اللغة الإنجليزية",branch:"أدبي",icon:"🌐",desc:"الوحدات والقراءة والقواعد"},
- {name:"التربية الإسلامية",branch:"أدبي",icon:"📘",desc:"الدروس والأنشطة وأسئلة المراجعة"},
- {name:"تكنولوجيا المعلومات",branch:"أدبي",icon:"💻",desc:"المادة التعليمية والتطبيقات والأنشطة"},
- {name:"التاريخ",branch:"أدبي",icon:"🏛️",desc:"الوحدات والخرائط وأسئلة المراجعة"},
- {name:"الجغرافيا",branch:"أدبي",icon:"🌍",desc:"الموضوعات والخرائط والأنشطة"}
+ {name:"اللغة العربية",branch:"أدبي",icon:"📖",desc:"المطالعة والقواعد والعروض والتعبير، والأدب والبلاغة"},
+ {name:"اللغة الإنجليزية",branch:"أدبي",icon:"🌐",desc:"كتاب الطالب وكتاب Reading Plus والمهارات اللغوية"},
+ {name:"الرياضيات",branch:"أدبي",icon:"➗",desc:"الوحدات والدروس والتدريبات وأسئلة المراجعة"},
+ {name:"التربية الإسلامية",branch:"أدبي",icon:"📘",desc:"الدروس والقيم والأنشطة وأسئلة المراجعة"},
+ {name:"الدراسات التاريخية",branch:"أدبي",icon:"🏛️",desc:"الوحدات التاريخية والأحداث والشخصيات وأسئلة المراجعة"},
+ {name:"الدراسات الجغرافية",branch:"أدبي",icon:"🌍",desc:"الموضوعات والخرائط والظواهر الجغرافية والأنشطة"},
+ {name:"الثقافة العلمية",branch:"أدبي",icon:"🔬",desc:"المفاهيم العلمية والتطبيقات والأنشطة وأسئلة المراجعة"},
+ {name:"التكنولوجيا",branch:"أدبي",icon:"💻",desc:"الموضوعات التقنية والتطبيقات والمهارات العملية"}
 ];
 function showView(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo({top:0,behavior:'smooth'});}
 function renderMaterials(list=materials){document.getElementById('materialGrid').innerHTML=list.map(m=>`<article class="material-card"><div class="subject-icon">${m.icon}</div><h3>${m.name}</h3><p>${m.desc}</p><span class="tag">${m.branch==='مشترك'?'مشترك':`الفرع ${m.branch}`}</span><div style="margin-top:15px"><button onclick="toast('سيتم إضافة ملفات المادة بعد تجهيز حساب المعلم')">عرض الملفات التعليمية</button></div></article>`).join('');}
