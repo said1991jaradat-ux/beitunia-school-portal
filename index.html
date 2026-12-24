@@ -78,14 +78,15 @@
     <span class="eyebrow" id="loginEyebrow">بوابة الطالب</span><h2 id="loginTitle">تسجيل دخول الطالب</h2>
     <p id="loginDescription">أدخل بيانات حسابك المدرسي للمتابعة.</p>
     <form onsubmit="demoLogin(event)">
-      <label>اسم المستخدم أو رقم الطالب<input required autocomplete="username" placeholder="أدخل اسم المستخدم"></label>
+      <label>البريد الإلكتروني للحساب المعتمد<input required type="email" autocomplete="username" placeholder="name@example.com"></label>
       <label>كلمة المرور<input required type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور"></label>
       <button class="primary-btn full" type="submit">تسجيل الدخول</button>
     </form>
-    <small class="modal-foot">سيتم تفعيل تسجيل الدخول الفعلي بعد ربط المنصة بنظام الحسابات الآمن.</small>
+    <small class="modal-foot">يُستخدم حساب المعلم أو مدير المنصة المعتمد للوصول إلى بنك الأسئلة المشترك.</small>
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261224-9"></script>
+<script src="app.js?v=20261224-10"></script>
 </body></html>
