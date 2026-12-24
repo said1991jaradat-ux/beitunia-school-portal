@@ -116,7 +116,13 @@ function setQuestionAccess(message){
  const features=document.querySelector(".teacher-features");
  if(features) features.style.display=currentProfile && ["teacher","admin"].includes(currentProfile.role) ? "" : "none";
  const heading=document.querySelector("#teacher .page-heading p");
- if(heading) heading.textContent=message || (currentProfile ? "تم تسجيل الدخول إلى بنك الأسئلة المشترك." : "سجّل الدخول بحساب المعلم للوصول إلى بنك الأسئلة المشترك.");
+ if(heading) {
+  heading.textContent=message || (currentProfile ? "تم تسجيل الدخول إلى بنك الأسئلة المشترك." : "يلزم تسجيل الدخول بحساب المعلم للوصول إلى بنك الأسئلة المشترك.");
+  let loginBtn=document.getElementById("teacherLoginAction");
+  if(!currentProfile){
+   if(!loginBtn){loginBtn=document.createElement("button");loginBtn.id="teacherLoginAction";loginBtn.className="primary-btn";loginBtn.textContent="تسجيل دخول المعلم";loginBtn.onclick=()=>openLogin("teacher");heading.parentElement.appendChild(loginBtn);}
+  }else if(loginBtn)loginBtn.remove();
+ }
 }
 async function loadRemoteSubjects(){
  const {data,error}=await supabaseClient.from("subjects").select("id,name").eq("branch","أدبي");
