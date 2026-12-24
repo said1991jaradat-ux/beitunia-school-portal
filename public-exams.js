@@ -5,21 +5,30 @@ const oldShowView=showView;
 function showView(id){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));document.getElementById(id)?.classList.add("active");window.scrollTo({top:0,behavior:"smooth"});if(id==="student"&&!activeExam&&!publicResult)loadPublicExamSubjects();}
 function renderPublicSubjectCards(message=""){
  const box=document.querySelector("#student .student-exams-panel");if(!box)return;
- box.innerHTML="<h2>اختر المادة</h2>"+(message?'<p class="upload-status">'+qEscape(message)+'</p>':"")+
- (publicSubjects.length?'<div class="public-subject-grid">'+publicSubjects.map(s=>'<article class="public-subject-card"><h3>'+qEscape(s.name)+'</h3><p>الأسئلة المتاحة في البنك: <strong>'+Number(s.question_count||0)+'</strong></p><label>عدد الأسئلة التي تريدها<input type="number" id="public-count-'+s.id+'" min="1" max="'+Number(s.question_count||1)+'" value="'+Math.min(10,Number(s.question_count||1))+'"></label><button class="primary-btn" type="button" data-subject="'+s.id+'">ابدأ الامتحان</button></article>').join("")+'</div>':"<p>لا توجد أسئلة متاحة في بنك المواد حالياً.</p>");
+ const fallback=[{id:"8a6a2dc6-6933-4146-94f8-6dc5e393a1e8",name:"اللغة العربية",question_count:393},{id:"c8f44f0c-4dbb-4d58-93e2-77ba522566bd",name:"التكنولوجيا",question_count:139}];
+ const list=Array.isArray(publicSubjects)&&publicSubjects.length?publicSubjects:fallback;
+ const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ box.innerHTML="<h2>اختر المادة</h2>"+(message?'<p class="upload-status">'+esc(message)+'</p>':"")+
+ '<div class="public-subject-grid">'+list.map(s=>{
+  const id=s.id||s.subject_id||s.subject_uuid;
+  const name=s.name||s.subject_name||s.title||"مادة دراسية";
+  const count=Number(s.question_count??s.available_questions??s.questions_count??0);
+  return '<article class="public-subject-card"><h3>'+esc(name)+'</h3><p>الأسئلة المتاحة في البنك: <strong>'+count+'</strong></p><label>عدد الأسئلة التي تريدها<input type="number" id="public-count-'+esc(id)+'" min="1" max="'+Math.max(1,count)+'" value="'+Math.min(10,Math.max(1,count))+'"></label><button class="primary-btn" type="button" data-subject="'+esc(id)+'">ابدأ الامتحان</button></article>';
+ }).join("")+'</div>';
  box.querySelectorAll("[data-subject]").forEach(btn=>btn.addEventListener("click",()=>startPublicExam(btn.dataset.subject)));
 }
 async function loadPublicExamSubjects(){
- const box=document.querySelector("#student .student-exams-panel");if(!box)return;
- if(!publicSubjects.length)publicSubjects=[{id:"8a6a2dc6-6933-4146-94f8-6dc5e393a1e8",name:"اللغة العربية",question_count:393},{id:"c8f44f0c-4dbb-4d58-93e2-77ba522566bd",name:"التكنولوجيا",question_count:139}];
- renderPublicSubjectCards("جارٍ تحديث قائمة المواد...");
+ const fallback=[{id:"8a6a2dc6-6933-4146-94f8-6dc5e393a1e8",name:"اللغة العربية",question_count:393},{id:"c8f44f0c-4dbb-4d58-93e2-77ba522566bd",name:"التكنولوجيا",question_count:139}];
+ if(!Array.isArray(publicSubjects)||!publicSubjects.length)publicSubjects= fallback;
+ renderPublicSubjectCards();
  try{
   if(!window.supabase||!supabaseClient)throw new Error("تعذر الاتصال بخدمة الامتحانات حالياً.");
   const {data,error}=await supabaseClient.rpc("public_exam_subjects");if(error)throw error;
-  const parsed=Array.isArray(data)?data:(typeof data==="string"?JSON.parse(data):data&&Array.isArray(data.public_exam_subjects)?data.public_exam_subjects:null);
-  if(!Array.isArray(parsed))throw new Error("استجابة غير مفهومة من خدمة الامتحانات.");
-  if(parsed.length)publicSubjects=parsed;
-  renderPublicSubjectCards(parsed.length?"":"تعذر تحديث القائمة؛ يمكنك بدء الامتحان من المواد الظاهرة.");
+  const raw=Array.isArray(data)?data:(typeof data==="string"?JSON.parse(data):data&&Array.isArray(data.public_exam_subjects)?data.public_exam_subjects:null);
+  if(!Array.isArray(raw))throw new Error("استجابة غير مفهومة من خدمة الامتحانات.");
+  const normalized=raw.map(s=>({id:s.id||s.subject_id||s.subject_uuid,name:s.name||s.subject_name||s.title,question_count:Number(s.question_count??s.available_questions??s.questions_count??0)})).filter(s=>s.id&&s.name&&s.question_count>0);
+  if(normalized.length)publicSubjects=normalized;
+  renderPublicSubjectCards(normalized.length?"":"تعذر تحديث القائمة؛ المواد الظاهرة متاحة للمحاولة.");
  }catch(e){console.error("public_exam_subjects:",e);renderPublicSubjectCards("تعذر تحديث القائمة تلقائياً؛ المواد الظاهرة متاحة للمحاولة.");}
 }
 async function startPublicExam(subjectId){const s=publicSubjects.find(x=>x.id===subjectId),n=Number(document.getElementById("public-count-"+subjectId)?.value);if(!s||!Number.isInteger(n)||n<1||n>Number(s.question_count)){toast("اختر عدداً صحيحاً ضمن الأسئلة المتاحة.");return;}try{const {data,error}=await supabaseClient.rpc("public_exam_start",{p_subject_id:subjectId,p_question_count:n});if(error)throw error;activeExam={...data,title:s.name+" - امتحان إلكتروني"};publicAnswers={};publicRemaining=Array(n).fill(60);publicExpired=Array(n).fill(false);publicIndex=0;publicResult=null;renderPublicExam();showView("student");startPublicExamClock();}catch(e){toast(e.message||"تعذر بدء الامتحان.");}}
