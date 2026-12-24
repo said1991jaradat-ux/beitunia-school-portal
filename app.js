@@ -52,15 +52,23 @@ function renderQuestionBank(){
  document.getElementById("bankEmpty").hidden=visible.length>0;
 }
 function editBankQuestion(index){
- const rows=readQuestionBank(),q=rows[index];if(!q)return;
- const question=prompt("تعديل نص السؤال:",q.question_text||"");if(question===null)return;if(!question.trim()){toast("لا يمكن ترك نص السؤال فارغاً.");return}
- const labels=["A","B","C","D"];const options={...(q.options||{})};
- for(const key of labels){const value=prompt("تعديل الخيار "+key+":",options[key]||"");if(value===null)return;if(!value.trim()){toast("يجب تعبئة الخيارات الأربعة.");return}options[key]=value.trim()}
- const answer=prompt("اكتب نص الإجابة الصحيحة كما يظهر في أحد الخيارات:",q.correct_answer||"");if(answer===null)return;
- if(!labels.some(key=>qNorm(options[key])===qNorm(answer))){toast("الإجابة الصحيحة يجب أن تطابق نص أحد الخيارات.");return}
- const unitLesson=prompt("الوحدة / الدرس:",q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / "));if(unitLesson===null)return;
- rows[index]={...q,question_text:question.trim(),options,correct_answer:answer.trim(),unit_lesson:unitLesson.trim(),unit_name:unitLesson.split("/")[0]?.trim()||"",lesson_name:unitLesson.split("/").slice(1).join("/").trim()};
- localStorage.setItem("beitunia_question_bank",JSON.stringify(rows));renderQuestionBank();refreshSavedQuestionCount();toast("تم تحديث السؤال.");
+ const q=readQuestionBank()[index];if(!q)return;
+ const options=q.options||{};
+ let modal=document.getElementById("bankEditModal");
+ if(!modal){modal=document.createElement("div");modal.id="bankEditModal";modal.className="bank-edit-overlay";document.body.appendChild(modal)}
+ modal.innerHTML='<div class="bank-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="bankEditTitle"><div class="bank-edit-head"><div><span class="eyebrow">تعديل السؤال</span><h2 id="bankEditTitle">تعديل بيانات السؤال كاملة</h2><p>عدّل السؤال والخيارات والإجابة في نموذج واحد، ثم احفظ التغييرات.</p></div><button type="button" class="bank-edit-close" onclick="closeBankEditor()">×</button></div><form onsubmit="saveBankQuestion(event,'+index+')"><label>الوحدة / الدرس<input id="editBankUnit" value="'+qEscape(q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / "))+'" required></label><label>نص السؤال<textarea id="editBankQuestion" rows="3" required>'+qEscape(q.question_text||"")+'</textarea></label><div class="bank-edit-options"><label>الخيار 1<input id="editBankA" value="'+qEscape(options.A||"")+'" required></label><label>الخيار 2<input id="editBankB" value="'+qEscape(options.B||"")+'" required></label><label>الخيار 3<input id="editBankC" value="'+qEscape(options.C||"")+'" required></label><label>الخيار 4<input id="editBankD" value="'+qEscape(options.D||"")+'" required></label></div><label>الإجابة الصحيحة (اكتب نص الخيار كما هو)<input id="editBankAnswer" value="'+qEscape(q.correct_answer||"")+'" required></label><div class="bank-edit-actions"><button type="button" class="bank-edit-cancel" onclick="closeBankEditor()">إلغاء</button><button type="submit" class="primary-btn">حفظ التعديلات</button></div></form></div>';
+ modal.classList.add("open");
+}
+function closeBankEditor(){const modal=document.getElementById("bankEditModal");if(modal)modal.classList.remove("open")}
+function saveBankQuestion(event,index){
+ event.preventDefault();const rows=readQuestionBank(),q=rows[index];if(!q)return;
+ const get=id=>document.getElementById(id)?.value.trim()||"";
+ const question=get("editBankQuestion"),unitLesson=get("editBankUnit");
+ const options={A:get("editBankA"),B:get("editBankB"),C:get("editBankC"),D:get("editBankD")},answer=get("editBankAnswer");
+ if(!question||!unitLesson||Object.values(options).some(v=>!v)||!answer){toast("يرجى تعبئة جميع الحقول.");return}
+ if(!Object.values(options).some(v=>qNorm(v)===qNorm(answer))){toast("الإجابة الصحيحة يجب أن تطابق نص أحد الخيارات تماماً.");return}
+ rows[index]={...q,question_text:question,options,correct_answer:answer,unit_lesson:unitLesson,unit_name:unitLesson.split("/")[0]?.trim()||"",lesson_name:unitLesson.split("/").slice(1).join("/").trim()};
+ localStorage.setItem("beitunia_question_bank",JSON.stringify(rows));closeBankEditor();renderQuestionBank();refreshSavedQuestionCount();toast("تم تحديث السؤال وجميع خياراته.");
 }
 function deleteBankQuestion(index){
  const rows=readQuestionBank();if(!rows[index])return;
