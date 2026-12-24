@@ -105,9 +105,9 @@ begin
   select * into v_attempt from public.public_exam_attempts where id=p_attempt_id for update;
   if not found then raise exception 'محاولة الامتحان غير موجودة.'; end if;
   if v_attempt.result is not null then return v_attempt.result; end if;
-  if now() > v_attempt.started_at + make_interval(secs=>v_attempt.duration_seconds) then
-    -- Continue grading the submitted answers; unanswered questions receive zero.
-    null;
+  if now() > v_attempt.started_at + make_interval(secs=>v_attempt.duration_seconds) + interval '5 seconds' then
+    -- Ignore late submissions; unanswered questions receive zero after the server deadline.
+    p_answers := '{}'::jsonb;
   end if;
 
   foreach v_question_id in array v_attempt.question_ids loop
