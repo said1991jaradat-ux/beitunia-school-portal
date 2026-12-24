@@ -97,3 +97,120 @@ function deleteBankQuestion(index){
 }
 refreshSavedQuestionCount();
 renderQuestionBank();
+
+
+// ===== Supabase shared question bank =====
+// Publishable key is intended for browser use. Never put a secret/service_role key here.
+const SUPABASE_URL = "https://wafnazyfcwbqeerhntna.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_kwOS3JAUKWEXGkc2_SUzPQ_uPs8hgJm";
+const supabaseClient = window.supabase?.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let currentProfile = null;
+let remoteQuestionRows = [];
+let subjectIdByName = {};
+
+function setQuestionAccess(message){
+ const panel=document.querySelector(".question-upload-panel");
+ const bank=document.querySelector(".question-bank-panel");
+ if(panel) panel.style.display=currentProfile && ["teacher","admin"].includes(currentProfile.role) ? "" : "none";
+ if(bank) bank.style.display=currentProfile && ["teacher","admin"].includes(currentProfile.role) ? "" : "none";
+ const features=document.querySelector(".teacher-features");
+ if(features) features.style.display=currentProfile && ["teacher","admin"].includes(currentProfile.role) ? "" : "none";
+ const heading=document.querySelector("#teacher .page-heading p");
+ if(heading) heading.textContent=message || (currentProfile ? "تم تسجيل الدخول إلى بنك الأسئلة المشترك." : "سجّل الدخول بحساب المعلم للوصول إلى بنك الأسئلة المشترك.");
+}
+async function loadRemoteSubjects(){
+ const {data,error}=await supabaseClient.from("subjects").select("id,name").eq("branch","أدبي");
+ if(error) throw error;
+ subjectIdByName=Object.fromEntries((data||[]).map(s=>[s.name,s.id]));
+}
+function readQuestionBank(){return remoteQuestionRows.slice();}
+function remoteToLocal(q){
+ const opts=q.options||{};
+ return {...q,subject:q.subjects?.name||q.subject||"",unit_lesson:[q.unit_name,q.lesson_name].filter(Boolean).join(" / "),question_text:q.question_text,correct_answer:typeof q.correct_answer==="string"?q.correct_answer:(q.correct_answer?.text??q.correct_answer??""),options:opts};
+}
+async function loadRemoteQuestionBank(){
+ if(!currentProfile)return;
+ const {data,error}=await supabaseClient.from("questions").select("id,subject_id,unit_name,lesson_name,question_text,question_type,options,correct_answer,points,explanation,created_at,subjects(name)").order("created_at",{ascending:false});
+ if(error) throw error;
+ remoteQuestionRows=(data||[]).map(remoteToLocal);
+ renderQuestionBank();refreshSavedQuestionCount();
+}
+async function demoLogin(e){
+ e.preventDefault();
+ if(!supabaseClient){toast("تعذر الاتصال بخدمة تسجيل الدخول. حدّث الصفحة وحاول مجدداً.");return;}
+ const form=e.currentTarget;
+ const email=form.querySelector('input[autocomplete="username"]')?.value.trim();
+ const password=form.querySelector('input[type="password"]')?.value;
+ if(!email||!password){toast("أدخل البريد الإلكتروني وكلمة المرور.");return;}
+ const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
+ try{
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("id,full_name,role,branch").eq("id",data.user.id).single();
+  if(profileError)throw new Error("تم تسجيل الدخول لكن لا يوجد ملف مستخدم مرتبط في profiles. تواصل مع مدير المنصة.");
+  if(!["teacher","admin"].includes(profile.role))throw new Error("هذا الحساب ليس حساب معلم أو مدير منصة.");
+  currentProfile=profile;
+  await loadRemoteSubjects();
+  await loadRemoteQuestionBank();
+  closeLogin();showView("teacher");setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة الآن متصل بقاعدة البيانات المشتركة.");
+  toast("تم تسجيل الدخول بنجاح.");
+ }catch(err){toast(err.message||"تعذر تسجيل الدخول.");}
+ finally{if(submit)submit.disabled=false;}
+}
+async function importQuestionRows(){
+ if(!currentProfile){toast("سجّل الدخول أولاً بحساب معلم أو مدير.");return;}
+ if(!pendingQuestionRows.length||pendingQuestionRows.some(q=>q.issues.length))return;
+ try{
+  const prepared=[];
+  for(const q of pendingQuestionRows){
+   const subject_id=subjectIdByName[q.subject];
+   if(!subject_id)throw new Error("المادة غير موجودة في قاعدة البيانات: "+q.subject);
+   prepared.push({subject_id,created_by:currentProfile.id,unit_name:q.unit,lesson_name:q.lesson,question_text:q.question,question_type:"mcq",options:q.options,correct_answer:q.answer,points:1,explanation:""});
+  }
+  const existingKeys=new Set(remoteQuestionRows.map(questionFingerprint));
+  const candidates=prepared.filter((q,i)=>!existingKeys.has(questionFingerprint({...q,subject:pendingQuestionRows[i].subject,unit_lesson:pendingQuestionRows[i].unitLesson,question_text:q.question_text,correct_answer:q.correct_answer})));
+  if(candidates.length){
+   const {error}=await supabaseClient.from("questions").insert(candidates);
+   if(error)throw error;
+  }
+  pendingQuestionRows=[];document.getElementById("questionPreviewWrap").hidden=true;document.getElementById("importQuestionsBtn").disabled=true;
+  document.getElementById("questionUploadStatus").className="upload-status success";
+  document.getElementById("questionUploadStatus").textContent="تم حفظ "+candidates.length+" سؤالاً جديداً في قاعدة البيانات المشتركة، وتجاوز "+(prepared.length-candidates.length)+" سؤالاً مكرراً.";
+  document.getElementById("questionFile").value="";document.getElementById("questionFileName").textContent="لم يتم اختيار ملف بعد";
+  await loadRemoteQuestionBank();toast("تم حفظ الأسئلة في البنك المشترك.");
+ }catch(err){toast("تعذر حفظ الأسئلة: "+(err.message||"خطأ غير معروف"));}
+}
+function refreshSavedQuestionCount(){
+ const el=document.getElementById("savedQuestionCount");if(!el)return;
+ el.textContent=currentProfile?"إجمالي الأسئلة المشتركة المتاحة: "+remoteQuestionRows.length:"سجّل الدخول لعرض بنك الأسئلة المشترك.";
+}
+async function saveBankQuestion(event,index){
+ event.preventDefault();const q=remoteQuestionRows[index];if(!q)return;
+ const get=id=>document.getElementById(id)?.value.trim()||"";
+ const question=get("editBankQuestion"),unitLesson=get("editBankUnit");
+ const options={A:get("editBankA"),B:get("editBankB"),C:get("editBankC"),D:get("editBankD")},answer=get("editBankAnswer");
+ if(!question||!unitLesson||Object.values(options).some(v=>!v)||!answer){toast("يرجى تعبئة جميع الحقول.");return;}
+ if(!Object.values(options).some(v=>qNorm(v)===qNorm(answer))){toast("الإجابة الصحيحة يجب أن تطابق نص أحد الخيارات تماماً.");return;}
+ const parts=unitLesson.split("/").map(x=>x.trim());
+ const {error}=await supabaseClient.from("questions").update({question_text:question,options,correct_answer:answer,unit_name:parts[0]||"",lesson_name:parts.slice(1).join(" / ")}).eq("id",q.id);
+ if(error){toast("تعذر تحديث السؤال: "+error.message);return;}
+ closeBankEditor();await loadRemoteQuestionBank();toast("تم تحديث السؤال في قاعدة البيانات المشتركة.");
+}
+async function deleteBankQuestion(index){
+ const q=remoteQuestionRows[index];if(!q)return;
+ if(!confirm("هل أنت متأكد من حذف السؤال من البنك المشترك لجميع المستخدمين؟"))return;
+ const {error}=await supabaseClient.from("questions").delete().eq("id",q.id);
+ if(error){toast("تعذر حذف السؤال: "+error.message);return;}
+ await loadRemoteQuestionBank();toast("تم حذف السؤال من البنك المشترك.");
+}
+async function restoreAuthSession(){
+ if(!supabaseClient){setQuestionAccess("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");return;}
+ const {data:{session}}=await supabaseClient.auth.getSession();
+ if(session){
+  const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch").eq("id",session.user.id).maybeSingle();
+  if(profile && ["teacher","admin"].includes(profile.role)){currentProfile=profile;try{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل.");}catch(err){toast("خطأ في تحميل البنك: "+err.message);}}
+ }
+ supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();}});
+ setQuestionAccess();
+}
+restoreAuthSession();
