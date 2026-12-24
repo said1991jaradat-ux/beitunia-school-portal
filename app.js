@@ -48,12 +48,17 @@ function renderQuestionBank(){
  const all=readQuestionBank();
  const visible=all.map((q,index)=>({...q,_index:index})).filter(q=>(!subject||q.subject===subject)&&(!query||[q.question_text,q.unit_lesson,q.unit_name,q.lesson_name,q.subject].join(" ").toLowerCase().includes(query)));
  document.getElementById("bankSummary").textContent="عدد الأسئلة: "+all.length+" | المعروض: "+visible.length;
- body.innerHTML=visible.map(q=>'<tr><td>'+(q._index+1)+'</td><td>'+qEscape(q.subject||"—")+'</td><td>'+qEscape(q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / ")||"—")+'</td><td>'+qEscape(q.question_text||"")+'</td><td>'+qEscape(q.correct_answer||"")+'</td><td><div class="bank-actions"><button type="button" onclick="editBankQuestion('+q._index+')">تعديل</button><button type="button" class="delete-question" onclick="deleteBankQuestion('+q._index+')">حذف</button></div></td></tr>').join("");
+ body.innerHTML=visible.map(q=>'<tr><td>'+(q._index+1)+'</td><td>'+qEscape(q.subject||"—")+'</td><td>'+qEscape(q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / ")||"—")+'</td><td>'+qEscape(fullQuestion)+'</td><td>'+qEscape(fullAnswer)+'</td><td><div class="bank-actions"><button type="button" onclick="editBankQuestion('+q._index+')">تعديل</button><button type="button" class="delete-question" onclick="deleteBankQuestion('+q._index+')">حذف</button></div></td></tr>').join("");
  document.getElementById("bankEmpty").hidden=visible.length>0;
 }
 function editBankQuestion(index){
  const q=readQuestionBank()[index];if(!q)return;
- const options=q.options||{};
+ const rawOptions=q.options||{};
+ const options=Array.isArray(rawOptions)
+  ? {A:rawOptions[0]||"",B:rawOptions[1]||"",C:rawOptions[2]||"",D:rawOptions[3]||""}
+  : {A:rawOptions.A??rawOptions.option1??rawOptions["الخيار 1"]??"",B:rawOptions.B??rawOptions.option2??rawOptions["الخيار 2"]??"",C:rawOptions.C??rawOptions.option3??rawOptions["الخيار 3"]??"",D:rawOptions.D??rawOptions.option4??rawOptions["الخيار 4"]??""};
+ const fullQuestion=q.question_text??q.question??"";
+ const fullAnswer=q.correct_answer??q.answer??q.correctAnswer??"";
  let modal=document.getElementById("bankEditModal");
  if(!modal){modal=document.createElement("div");modal.id="bankEditModal";modal.className="bank-edit-overlay";document.body.appendChild(modal)}
  modal.innerHTML='<div class="bank-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="bankEditTitle"><div class="bank-edit-head"><div><span class="eyebrow">تعديل السؤال</span><h2 id="bankEditTitle">تعديل بيانات السؤال كاملة</h2><p>عدّل السؤال والخيارات والإجابة في نموذج واحد، ثم احفظ التغييرات.</p></div><button type="button" class="bank-edit-close" onclick="closeBankEditor()">×</button></div><form onsubmit="saveBankQuestion(event,'+index+')"><label>الوحدة / الدرس<input id="editBankUnit" value="'+qEscape(q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / "))+'" required></label><label>نص السؤال<textarea id="editBankQuestion" rows="3" required>'+qEscape(q.question_text||"")+'</textarea></label><div class="bank-edit-options"><label>الخيار 1<input id="editBankA" value="'+qEscape(options.A||"")+'" required></label><label>الخيار 2<input id="editBankB" value="'+qEscape(options.B||"")+'" required></label><label>الخيار 3<input id="editBankC" value="'+qEscape(options.C||"")+'" required></label><label>الخيار 4<input id="editBankD" value="'+qEscape(options.D||"")+'" required></label></div><label>الإجابة الصحيحة (اكتب نص الخيار كما هو)<input id="editBankAnswer" value="'+qEscape(q.correct_answer||"")+'" required></label><div class="bank-edit-actions"><button type="button" class="bank-edit-cancel" onclick="closeBankEditor()">إلغاء</button><button type="submit" class="primary-btn">حفظ التعديلات</button></div></form></div>';
