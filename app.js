@@ -100,24 +100,108 @@ async function loadRemoteSubjects(){const {data,error}=await supabaseClient.from
 function remoteToLocal(q){const options=q.options||{};const answer=typeof q.correct_answer==="string"?q.correct_answer:(q.correct_answer?.text??q.correct_answer??"");return{...q,subject:q.subjects?.name||"",unit_lesson:[q.unit_name,q.lesson_name].filter(Boolean).join(" / "),correct_answer:answer,options};}
 async function loadRemoteQuestionBank(){const {data,error}=await supabaseClient.from("questions").select("id,subject_id,unit_name,lesson_name,question_text,question_type,options,correct_answer,points,explanation,created_at,subjects(name)").order("created_at",{ascending:false});if(error)throw error;remoteQuestionRows=(data||[]).map(remoteToLocal);renderQuestionBank();refreshSavedQuestionCount();}
 async function demoLogin(event){
- event.preventDefault();if(loginRole!=="teacher"){toast("تسجيل دخول الطلبة سيتم تفعيله عند تجهيز نظام الامتحانات.");return;}
+ event.preventDefault();
  if(!supabaseClient){toast("تعذر تحميل الاتصال بقاعدة البيانات. حدّث الصفحة.");return;}
  const form=event.currentTarget,email=form.querySelector('input[autocomplete="username"]')?.value.trim(),password=form.querySelector('input[type="password"]')?.value,button=form.querySelector('button[type="submit"]');
  if(!email||!password){toast("أدخل البريد الإلكتروني وكلمة المرور.");return;}button.disabled=true;
  try{
   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;
   const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("id,full_name,role,branch").eq("id",data.user.id).single();if(profileError)throw new Error("تم تسجيل الدخول لكن تعذر العثور على ملف الصلاحيات في profiles.");
-  if(!["teacher","admin"].includes(profile.role))throw new Error("هذا الحساب غير مخوّل بإدارة بنك الأسئلة.");
-  currentProfile=profile;await loadRemoteSubjects();await loadRemoteQuestionBank();closeLogin();showView("teacher");setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل بقاعدة البيانات المشتركة.");toast("تم تسجيل الدخول بنجاح.");
+  if(loginRole==="teacher"&&!["teacher","admin"].includes(profile.role))throw new Error("هذا الحساب غير مخوّل بدخول بوابة المعلم.");
+  if(loginRole==="student"&&profile.role!=="student")throw new Error("استخدم بوابة المعلم لهذا الحساب.");
+  currentProfile=profile;closeLogin();
+  if(profile.role==="student"){await loadStudentExams();showView("student");toast("مرحباً "+profile.full_name);}
+  else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل بقاعدة البيانات المشتركة.");renderExamBuilder();showView("teacher");toast("تم تسجيل الدخول بنجاح.");}
  }catch(err){toast(err.message||"تعذر تسجيل الدخول.");}finally{button.disabled=false;}
 }
 async function signOut(){await supabaseClient.auth.signOut();currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();toast("تم تسجيل الخروج.");}
 async function restoreAuthSession(){
  if(!supabaseClient){setQuestionAccess("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");return;}
  const {data:{session}}=await supabaseClient.auth.getSession();
- if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch").eq("id",session.user.id).maybeSingle();if(profile&&["teacher","admin"].includes(profile.role)){currentProfile=profile;try{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل.");}catch(err){toast("تعذر تحميل بنك الأسئلة: "+err.message);}}}
+ if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;try{if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل.");renderExamBuilder();}else if(profile.role==="student"){await loadStudentExams();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
  supabaseClient.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();}});
  setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();
 }
+
+let studentExamRows=[];
+let activeExam=null;
+let examTimer=null;
+function renderExamBuilder(){
+ if(!currentProfile||!["teacher","admin"].includes(currentProfile.role))return;
+ let panel=document.getElementById("exam-builder-panel");
+ if(!panel){panel=document.createElement("section");panel.id="exam-builder-panel";panel.className="question-upload-panel";document.querySelector("#teacher .question-bank-panel")?.after(panel);}
+ panel.innerHTML=`
+ <div class="upload-heading"><div><span class="eyebrow">الاختبارات الإلكترونية</span><h2>إنشاء امتحان جديد</h2><p>اختر المادة والأسئلة وحدد مدة الامتحان، ثم انشره للطلبة.</p></div><span class="upload-icon">📝</span></div>
+ <div class="bank-filters"><label>عنوان الامتحان<input id="examTitle" placeholder="مثلاً: امتحان الوحدة الأولى"></label><label>المادة<select id="examSubject" onchange="renderExamQuestionChoices()"><option value="">اختر المادة</option>${materials.map(m=>'<option>'+qEscape(m.name)+'</option>').join("")}</select></label><label>المدة بالدقائق<input id="examDuration" type="number" min="1" max="240" value="30"></label></div>
+ <label style="display:block;margin:12px 0">تعليمات الامتحان<textarea id="examInstructions" rows="2" placeholder="اقرأ الأسئلة جيداً ثم اختر الإجابة الصحيحة."></textarea></label>
+ <div class="bank-filters"><label><input id="examShuffle" type="checkbox" checked> ترتيب عشوائي للأسئلة</label><label><input id="examShowResult" type="checkbox" checked> إظهار العلامة فور التسليم</label><label><input id="examPublish" type="checkbox" checked> نشر الامتحان مباشرة</label></div>
+ <h3>اختر الأسئلة التي ستدخل في الامتحان</h3><div id="examQuestionChoices" class="exam-question-choices">اختر المادة لعرض أسئلتها.</div>
+ <div class="upload-controls"><button type="button" class="primary-btn" onclick="createExam()">إنشاء الامتحان وحفظه</button></div>
+ <div id="examCreateStatus" class="upload-status" aria-live="polite"></div>
+ <hr><h3>الامتحانات التي أنشأتها</h3><div id="teacherExamList" class="exam-list">جارٍ التحميل...</div>`;
+ loadTeacherExams();
+}
+function renderExamQuestionChoices(){
+ const subject=document.getElementById("examSubject")?.value;
+ const rows=remoteQuestionRows.filter(q=>q.subject===subject&&q.question_type==="mcq");
+ const box=document.getElementById("examQuestionChoices");if(!box)return;
+ box.innerHTML=rows.length?rows.map(q=>'<label class="exam-question-choice"><input type="checkbox" value="'+q.id+'"><span>'+qEscape(q.question_text)+'</span></label>').join(""):"لا توجد أسئلة اختيار من متعدد لهذه المادة. أضف أسئلة أولاً.";
+}
+async function createExam(){
+ const title=document.getElementById("examTitle")?.value.trim(),subject=document.getElementById("examSubject")?.value,duration=Number(document.getElementById("examDuration")?.value),ids=[...document.querySelectorAll("#examQuestionChoices input:checked")].map(x=>x.value),status=document.getElementById("examCreateStatus");
+ try{
+  if(!title||!subject||!Number.isInteger(duration)||duration<1||duration>240||!ids.length)throw new Error("أدخل العنوان والمادة والمدة واختر سؤالاً واحداً على الأقل.");
+  const subject_id=subjectIdByName[subject];if(!subject_id)throw new Error("تعذر تحديد المادة.");
+  status.textContent="جارٍ حفظ الامتحان...";
+  const {data:exam,error}=await supabaseClient.from("exams").insert({subject_id,created_by:currentProfile.id,title,instructions:document.getElementById("examInstructions").value.trim(),duration_minutes:duration,shuffle_questions:document.getElementById("examShuffle").checked,show_result_immediately:document.getElementById("examShowResult").checked,is_published:document.getElementById("examPublish").checked}).select("id").single();
+  if(error)throw error;
+  const links=ids.map((id,i)=>({exam_id:exam.id,question_id:id,question_order:i+1}));
+  const {error:linkError}=await supabaseClient.from("exam_questions").insert(links);if(linkError){await supabaseClient.from("exams").delete().eq("id",exam.id);throw linkError;}
+  status.textContent="تم إنشاء الامتحان وربط "+ids.length+" سؤالاً بنجاح.";document.getElementById("examTitle").value="";await loadTeacherExams();toast("تم إنشاء الامتحان.");
+ }catch(err){status.textContent="تعذر إنشاء الامتحان: "+err.message;}
+}
+async function loadTeacherExams(){
+ const box=document.getElementById("teacherExamList");if(!box||!currentProfile)return;
+ const {data,error}=await supabaseClient.from("exams").select("id,title,duration_minutes,is_published,created_at,subjects(name),exam_questions(count)").order("created_at",{ascending:false});
+ if(error){box.textContent="تعذر تحميل الامتحانات: "+error.message;return;}
+ box.innerHTML=(data||[]).length?(data||[]).map(e=>'<div class="exam-list-item"><strong>'+qEscape(e.title)+'</strong><span>'+qEscape(e.subjects?.name||"")+' • '+e.duration_minutes+' دقيقة • '+(e.exam_questions?.[0]?.count||0)+' سؤال</span><span class="tag">'+(e.is_published?"منشور":"مسودة")+'</span><button type="button" class="outline-btn" onclick="toggleExamPublish(\''+e.id+'\','+(!e.is_published)+')">'+(e.is_published?"إيقاف النشر":"نشر")+'</button></div>').join(""):"لا توجد امتحانات حتى الآن.";
+}
+async function toggleExamPublish(id,value){const {error}=await supabaseClient.from("exams").update({is_published:value}).eq("id",id);if(error){toast("تعذر تحديث حالة الامتحان: "+error.message);return;}loadTeacherExams();}
+async function loadStudentExams(){
+ const box=document.querySelector("#student .student-exams-panel");if(!box)return;
+ box.innerHTML='<h2>الامتحانات المتاحة</h2><p>جارٍ تحميل الامتحانات...</p>';
+ const {data,error}=await supabaseClient.rpc("student_available_exams");
+ if(error){box.innerHTML='<h2>الامتحانات المتاحة</h2><p class="upload-status error">'+qEscape(error.message)+'</p>';return;}
+ studentExamRows=Array.isArray(data)?data:[];
+ box.innerHTML='<h2>الامتحانات المتاحة</h2>'+(studentExamRows.length?studentExamRows.map(e=>'<article class="exam-student-card"><h3>'+qEscape(e.title)+'</h3><p>'+qEscape(e.subject_name)+' • '+e.duration_minutes+' دقيقة • '+e.question_count+' سؤال</p><p>'+qEscape(e.instructions||"")+'</p><button class="primary-btn" type="button" onclick="startStudentExam(\''+e.id+'\')">'+(e.attempt_status==="in_progress"?"متابعة الامتحان":e.attempt_status?"تم التسليم":"ابدأ الامتحان")+'</button></article>').join(""):"لا توجد امتحانات منشورة ومتاحة حالياً.");
+}
+async function startStudentExam(id){
+ try{
+  const {data,error}=await supabaseClient.rpc("student_start_exam",{p_exam_id:id});if(error)throw error;
+  activeExam=data;renderActiveExam();showView("student");startExamClock();
+ }catch(err){toast(err.message||"تعذر بدء الامتحان.");}
+}
+function renderActiveExam(){
+ const box=document.querySelector("#student .student-exams-panel");if(!box||!activeExam)return;
+ box.innerHTML='<div class="exam-running-head"><h2>'+qEscape(activeExam.title)+'</h2><strong id="examCountdown"></strong></div><p>'+qEscape(activeExam.instructions||"")+'</p><form id="activeExamForm" onsubmit="submitStudentExam(event)">'+(activeExam.questions||[]).map((q,i)=>'<fieldset class="exam-student-question"><legend>'+(i+1)+'. '+qEscape(q.question_text)+' ('+q.points+' علامة)</legend>'+Object.entries(q.options||{}).map(([k,v])=>'<label><input type="radio" name="'+q.id+'" value="'+qEscape(v)+'"> '+qEscape(v)+'</label>').join("")+'</fieldset>').join("")+'<button class="primary-btn" type="submit">تسليم الامتحان</button></form>';
+}
+function startExamClock(){
+ if(examTimer)clearInterval(examTimer);
+ const started=Date.parse(activeExam.started_at),duration=activeExam.duration_minutes*60000;
+ const tick=()=>{const left=Math.max(0,duration-(Date.now()-started));const el=document.getElementById("examCountdown");if(el)el.textContent="الوقت المتبقي: "+Math.floor(left/60000)+":"+String(Math.floor(left/1000)%60).padStart(2,"0");if(left<=0){clearInterval(examTimer);submitStudentExam(null,true);}};
+ tick();examTimer=setInterval(tick,1000);
+}
+async function submitStudentExam(event,automatic=false){
+ if(event)event.preventDefault();if(!activeExam)return;
+ const answers={};(activeExam.questions||[]).forEach(q=>{const chosen=document.querySelector('input[name="'+q.id+'"]:checked');if(chosen)answers[q.id]=chosen.value;});
+ const submit=document.querySelector("#activeExamForm button[type=submit]");if(submit)submit.disabled=true;
+ try{
+  const {data,error}=await supabaseClient.rpc("student_submit_exam",{p_attempt_id:activeExam.attempt_id,p_answers:answers});if(error)throw error;
+  if(examTimer)clearInterval(examTimer);activeExam=null;
+  const box=document.querySelector("#student .student-exams-panel");
+  box.innerHTML='<div class="locked-panel"><h2>تم تسليم الامتحان بنجاح</h2><p>'+(automatic?"انتهى الوقت وتم تسليم إجاباتك تلقائياً.":qEscape(data.message||"تم استلام إجاباتك."))+'</p>'+(data.show_result?'<h3>علامتك: '+data.score+' من '+data.total+'</h3>':"")+'<button class="primary-btn" onclick="loadStudentExams()">العودة إلى الامتحانات</button></div>';
+ }catch(err){if(submit)submit.disabled=false;toast("تعذر تسليم الامتحان: "+err.message);}
+}
+
 renderMaterials();
 restoreAuthSession();
