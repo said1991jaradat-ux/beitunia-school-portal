@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123b5d">
+  <title>مدرسة ذكور بيتونيا الثانوية | منصة التعليم الإلكتروني</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#" onclick="showView('home');return false">
+    <div class="brand-mark">ب</div>
+    <div><strong>مدرسة ذكور بيتونيا الثانوية</strong><small>منصة التعليم الإلكتروني</small></div>
+  </a>
+  <nav><a href="#" onclick="showView('home');return false">الرئيسية</a><a href="#" onclick="showView('materials');return false">المواد التعليمية</a><a href="#about">عن المنصة</a></nav>
+  <button class="outline-btn" onclick="openLogin('teacher')">دخول المعلم</button>
+</header>
+
+<main>
+  <section id="home" class="view active">
+    <div class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow">الصف الثاني عشر • العام الدراسي 2026/2027</span>
+        <h1>تعلمك اليوم،<br><em>يصنع مستقبلك.</em></h1>
+        <p>منصة مدرسة ذكور بيتونيا الثانوية للتعلم الإلكتروني، تجمع المواد الدراسية والامتحانات في مكان واحد.</p>
+        <div class="hero-actions">
+          <button class="primary-btn" onclick="showView('materials')">استكشف المواد <span>←</span></button>
+          <button class="text-btn" onclick="openLogin('student')">دخول الطالب للامتحانات</button>
+        </div>
+      </div>
+      <div class="hero-art">
+        <div class="art-circle"></div><div class="book">📚</div><div class="cap">🎓</div>
+        <div class="art-note note-one">تعلّم • تميّز • أبدع</div><div class="art-note note-two">منصتك التعليمية</div>
+      </div>
+    </div>
+    <div class="quick-grid">
+      <article class="quick-card" onclick="showView('materials')"><div class="quick-icon blue">▤</div><div><h3>المواد التعليمية</h3><p>كتب وملفات وشروحات لجميع المواد.</p></div><span class="arrow">←</span></article>
+      <article class="quick-card" onclick="openLogin('student')"><div class="quick-icon green">✓</div><div><h3>الامتحانات الإلكترونية</h3><p>قدّم امتحاناتك وتابع نتائجك بعد تسجيل الدخول.</p></div><span class="arrow">←</span></article>
+      <article class="quick-card" onclick="openLogin('teacher')"><div class="quick-icon amber">✎</div><div><h3>بوابة المعلم</h3><p>إدارة بنك الأسئلة وإنشاء الامتحانات.</p></div><span class="arrow">←</span></article>
+    </div>
+    <section class="welcome" id="about"><div><span class="eyebrow">رسالتنا</span><h2>تعليم يفتح آفاق المستقبل</h2><p>نوفر لطلبتنا مصادر تعلم رقمية منظمة، ونمنح المعلمين أدوات تساعدهم على إعداد الاختبارات ومتابعة تقدم الطلبة.</p></div><div class="welcome-stat"><strong>12</strong><span>الصف المستهدف حالياً</span></div></section>
+  </section>
+
+  <section id="materials" class="view">
+    <div class="page-heading"><div><span class="eyebrow">بوابة الطالب</span><h1>المواد التعليمية</h1><p>تصفح المواد والملفات التعليمية دون الحاجة إلى تسجيل الدخول.</p></div><button class="primary-btn" onclick="openLogin('student')">الانتقال إلى الامتحانات</button></div>
+    <div class="filter-row"><input id="materialSearch" placeholder="ابحث عن مادة..." oninput="filterMaterials()"><select id="branchFilter" onchange="filterMaterials()"><option value="all">جميع الفروع</option><option value="علمي">الفرع العلمي</option><option value="أدبي">الفرع الأدبي</option><option value="مشترك">مواد مشتركة</option></select></div>
+    <div id="materialGrid" class="material-grid"></div>
+    <div class="notice">المواد الظاهرة هنا بيانات تجريبية لتجهيز شكل المنصة. ستُضاف الكتب والملفات الرسمية بعد ربط قاعدة البيانات.</div>
+  </section>
+
+  <section id="student" class="view">
+    <div class="page-heading"><div><span class="eyebrow">بوابة الطالب</span><h1>الامتحانات الإلكترونية</h1><p>يلزم تسجيل الدخول للوصول إلى الامتحانات المخصصة لك.</p></div></div>
+    <div class="locked-panel"><div class="lock-icon">🔐</div><h2>منطقة مخصصة للطلبة</h2><p>سجّل الدخول باستخدام حسابك المدرسي لعرض الامتحانات المتاحة وسجل النتائج.</p><button class="primary-btn" onclick="openLogin('student')">تسجيل دخول الطالب</button></div>
+  </section>
+
+  <section id="teacher" class="view">
+    <div class="page-heading"><div><span class="eyebrow">بوابة المعلم</span><h1>إدارة المحتوى والامتحانات</h1><p>مساحة المعلم لإدارة المواد وبنك الأسئلة والاختبارات.</p></div></div>
+    <div class="teacher-features">
+      <div>📚 <strong>إدارة المواد</strong><span>رفع الكتب والملفات والشروحات.</span></div>
+      <div>🧠 <strong>بنك الأسئلة</strong><span>تصنيف الأسئلة حسب المادة والوحدة والدرس.</span></div>
+      <div>📝 <strong>إنشاء امتحان</strong><span>اختيار الأسئلة والمدة والعلامة وآلية العرض.</span></div>
+      <div>📊 <strong>نتائج الطلبة</strong><span>متابعة المحاولات وتحليل النتائج وتصديرها.</span></div>
+    </div>
+    <div class="locked-panel compact"><div class="lock-icon">🔐</div><h2>دخول المعلمين فقط</h2><p>تُنشأ حسابات المعلمين من حساب مدير المنصة.</p><button class="primary-btn" onclick="openLogin('teacher')">تسجيل دخول المعلم</button></div>
+  </section>
+</main>
+
+<footer><div class="footer-brand">مدرسة ذكور بيتونيا الثانوية</div><span>منصة التعليم الإلكتروني • الصف الثاني عشر</span><span>© 2026 جميع الحقوق محفوظة</span></footer>
+
+<div class="modal-backdrop" id="loginModal" onclick="if(event.target===this)closeLogin()">
+  <div class="modal">
+    <button class="close" onclick="closeLogin()">×</button>
+    <div class="modal-symbol" id="loginSymbol">🎓</div>
+    <span class="eyebrow" id="loginEyebrow">بوابة الطالب</span><h2 id="loginTitle">تسجيل دخول الطالب</h2>
+    <p id="loginDescription">أدخل بيانات حسابك المدرسي للمتابعة.</p>
+    <form onsubmit="demoLogin(event)">
+      <label>اسم المستخدم أو رقم الطالب<input required autocomplete="username" placeholder="أدخل اسم المستخدم"></label>
+      <label>كلمة المرور<input required type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور"></label>
+      <button class="primary-btn full" type="submit">تسجيل الدخول</button>
+    </form>
+    <small class="modal-foot">سيتم تفعيل تسجيل الدخول الفعلي بعد ربط المنصة بنظام الحسابات الآمن.</small>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body></html>
