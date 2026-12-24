@@ -29,7 +29,7 @@
         <p>منصة مدرسة ذكور بيتونيا الثانوية للتعلم الإلكتروني، تجمع المواد الدراسية والامتحانات في مكان واحد.</p>
         <div class="hero-actions">
           <button class="primary-btn" onclick="showView('materials')">استكشف المواد <span>←</span></button>
-          <button class="text-btn" onclick="openLogin('student')">دخول الطالب للامتحانات</button>
+          <button class="text-btn" onclick="showView('student')">دخول الطالب للامتحانات</button>
         </div>
       </div>
       <div class="hero-art">
@@ -39,7 +39,7 @@
     </div>
     <div class="quick-grid">
       <article class="quick-card" onclick="showView('materials')"><div class="quick-icon blue">▤</div><div><h3>المواد التعليمية</h3><p>كتب وملفات وشروحات لجميع المواد.</p></div><span class="arrow">←</span></article>
-      <article class="quick-card" onclick="openLogin('student')"><div class="quick-icon green">✓</div><div><h3>الامتحانات الإلكترونية</h3><p>قدّم امتحاناتك وتابع نتائجك بعد تسجيل الدخول.</p></div><span class="arrow">←</span></article>
+      <article class="quick-card" onclick="openLogin('student')"><div class="quick-icon green">✓</div><div><h3>الامتحانات الإلكترونية</h3><p>اختر المادة وعدد الأسئلة وابدأ مباشرة دون تسجيل دخول.</p></div><span class="arrow">←</span></article>
       <article class="quick-card" onclick="showView('teacher')"><div class="quick-icon amber">✎</div><div><h3>بوابة المعلم</h3><p>إدارة بنك الأسئلة وإنشاء الامتحانات.</p></div><span class="arrow">←</span></article>
     </div>
     <section class="welcome" id="about"><div><span class="eyebrow">رسالتنا</span><h2>تعليم يفتح آفاق المستقبل</h2><p>نوفر لطلبتنا مصادر تعلم رقمية منظمة، ونمنح المعلمين أدوات تساعدهم على إعداد الاختبارات ومتابعة تقدم الطلبة.</p></div><div class="welcome-stat"><strong>12</strong><span>الصف المستهدف حالياً</span></div></section>
@@ -53,8 +53,8 @@
   </section>
 
   <section id="student" class="view">
-    <div class="page-heading"><div><span class="eyebrow">بوابة الطالب</span><h1>الامتحانات الإلكترونية</h1><p>يلزم تسجيل الدخول للوصول إلى الامتحانات المخصصة لك.</p></div></div>
-    <div class="locked-panel"><div class="lock-icon">🔐</div><h2>منطقة مخصصة للطلبة</h2><p>سجّل الدخول باستخدام حسابك المدرسي لعرض الامتحانات المتاحة وسجل النتائج.</p><button class="primary-btn" onclick="openLogin('student')">تسجيل دخول الطالب</button></div><section class="question-upload-panel student-exams-panel" style="margin-top:24px"><h2>الامتحانات المتاحة</h2><p>سجّل الدخول لعرض الامتحانات.</p></section>
+    <div class="page-heading"><div><span class="eyebrow">بوابة الطالب</span><h1>الامتحانات الإلكترونية</h1><p>اختر مادة منشور لها امتحان، وحدد عدد الأسئلة، ثم ابدأ مباشرة دون تسجيل دخول.</p></div></div>
+    <section class="question-upload-panel student-exams-panel" style="margin-top:24px"><h2>المواد المتاحة للامتحان</h2><p>جارٍ تحميل المواد...</p></section>
   </section>
 
   <section id="teacher" class="view">
@@ -88,5 +88,6 @@
 <div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261224-13"></script>
+<script src="app.js?v=20261224-14"></script>
+<script src="public-exams.js?v=20261224-1"></script>
 </body></html>
