@@ -115,7 +115,7 @@ begin
     'options', q.options,
     'points', coalesce(eq.points_override,q.points),
     'question_order', eq.question_order
-  ) order by eq.question_order), '[]'::jsonb)
+  ) order by case when v_exam.shuffle_questions then random() end, eq.question_order), '[]'::jsonb)
   into v_questions
   from public.exam_questions eq
   join public.questions q on q.id=eq.question_id
