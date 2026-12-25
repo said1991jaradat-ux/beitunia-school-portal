@@ -132,24 +132,60 @@ async function deleteSchoolNews(id){
 }
 
 
+function teacherSubjectCheckboxes(selected=[]){
+ const entries=Object.entries(subjectIdByName);
+ if(!entries.length)return '<p class="local-warning">تعذر تحميل المواد. أعد تحميل الصفحة.</p>';
+ return '<div class="teacher-subject-checks">'+entries.map(([name,id])=>'<label><input type="checkbox" name="teacher_subject_ids" value="'+qEscape(id)+'" '+(selected.includes(id)?'checked':'')+'> '+qEscape(name)+'</label>').join("")+'</div>';
+}
 function renderAdminUsersPanel(){
  if(currentProfile?.role!=="admin")return;
  let panel=document.getElementById("adminUsersPanel");
  if(!panel){panel=document.createElement("section");panel.id="adminUsersPanel";panel.className="question-upload-panel admin-users-panel";document.querySelector("#teacher .page-heading")?.after(panel);}
- panel.innerHTML='<div class="upload-heading"><div><span class="eyebrow">إدارة حسابات المعلمين</span><h2>إنشاء حساب معلم جديد</h2><p>أنشئ حساباً بالبريد الإلكتروني وكلمة مرور مؤقتة. سيُطلب من المعلم تغييرها عند أول دخول.</p></div><span class="upload-icon">👤</span></div><form id="adminTeacherForm" onsubmit="createTeacherAccount(event)" class="admin-teacher-form"><label>اسم المعلم<input id="newTeacherName" required maxlength="120" autocomplete="name" placeholder="الاسم الكامل للمعلم"></label><label>البريد الإلكتروني المعتمد<input id="newTeacherEmail" type="email" required maxlength="254" autocomplete="email" placeholder="teacher@example.com"></label><label>كلمة المرور الافتراضية المؤقتة<input id="newTeacherPassword" type="text" required minlength="8" autocomplete="off" placeholder="8 أحرف على الأقل"></label><button class="primary-btn" type="submit">إنشاء حساب المعلم</button></form><div id="adminTeacherStatus" class="upload-status" aria-live="polite"></div><p class="local-warning">يمكن للمعلم لاحقاً استرجاع كلمة المرور عبر رسالة إلى بريده الإلكتروني المعتمد.</p>';
+ panel.innerHTML='<div class="upload-heading"><div><span class="eyebrow">إدارة حسابات المعلمين</span><h2>إنشاء حساب معلم جديد</h2><p>اختر مادة واحدة أو أكثر. يمكن إسناد المادة نفسها لأكثر من معلم.</p></div><span class="upload-icon">👤</span></div><form id="adminTeacherForm" onsubmit="createTeacherAccount(event)" class="admin-teacher-form"><label>اسم المعلم<input id="newTeacherName" required maxlength="120" autocomplete="name" placeholder="الاسم الكامل للمعلم"></label><label>البريد الإلكتروني المعتمد<input id="newTeacherEmail" type="email" required maxlength="254" autocomplete="email" placeholder="teacher@example.com"></label><label>كلمة المرور الافتراضية المؤقتة<input id="newTeacherPassword" type="text" required minlength="8" autocomplete="off" placeholder="8 أحرف على الأقل"></label><div class="teacher-subject-assignment"><strong>المواد التي يدرّسها</strong>'+teacherSubjectCheckboxes()+'</div><button class="primary-btn" type="submit">إنشاء حساب المعلم</button></form><div id="adminTeacherStatus" class="upload-status" aria-live="polite"></div><div class="teacher-assignments-manager"><h3>المعلمون والمواد المسندة إليهم</h3><div id="teacherAssignmentsList">جارٍ تحميل المعلمين...</div></div><p class="local-warning">يمكن للمعلم تدريس عدة مواد، ويمكن إسناد المادة نفسها لعدة معلمين.</p>';
+ loadAdminTeacherAssignments();
 }
 async function createTeacherAccount(event){
  event.preventDefault();
  if(currentProfile?.role!=="admin"){toast("إنشاء الحسابات متاح للمدير فقط.");return;}
  const name=document.getElementById("newTeacherName").value.trim(),email=document.getElementById("newTeacherEmail").value.trim().toLowerCase(),password=document.getElementById("newTeacherPassword").value,status=document.getElementById("adminTeacherStatus"),button=event.currentTarget.querySelector('button[type="submit"]');
+ const subject_ids=Array.from(event.currentTarget.querySelectorAll('input[name="teacher_subject_ids"]:checked')).map(x=>x.value);
  if(password.length<8){status.textContent="كلمة المرور المؤقتة يجب أن تتكون من 8 أحرف على الأقل.";return;}
- button.disabled=true;status.textContent="جارٍ إنشاء الحساب...";
+ if(!subject_ids.length){status.textContent="اختر مادة واحدة على الأقل للمعلم.";return;}
+ button.disabled=true;status.textContent="جارٍ إنشاء الحساب وإسناد المواد...";
  try{
-  const {data,error}=await supabaseClient.functions.invoke("create-teacher-user",{body:{email,password,full_name:name}});
+  const {data,error}=await supabaseClient.functions.invoke("create-teacher-user",{body:{email,password,full_name:name,subject_ids}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
-  status.textContent="تم إنشاء حساب المعلم بنجاح. البريد: "+email+" — يجب تغيير كلمة المرور عند أول دخول.";
-  document.getElementById("adminTeacherForm").reset();toast("تم إنشاء حساب المعلم.");
+  status.textContent="تم إنشاء حساب المعلم وإسناد "+subject_ids.length+" مادة بنجاح. البريد: "+email+" — يجب تغيير كلمة المرور عند أول دخول.";
+  document.getElementById("adminTeacherForm").reset();await loadAdminTeacherAssignments();toast("تم إنشاء حساب المعلم وإسناد مواده.");
  }catch(err){status.textContent="تعذر إنشاء الحساب: "+(err.message||"خطأ غير معروف");}
+ finally{button.disabled=false;}
+}
+async function loadAdminTeacherAssignments(){
+ const box=document.getElementById("teacherAssignmentsList");if(!box||currentProfile?.role!=="admin")return;
+ box.textContent="جارٍ تحميل المعلمين...";
+ try{
+  const [{data:teachers,error:teacherError},{data:links,error:linkError}]=await Promise.all([
+   supabaseClient.from("profiles").select("id,full_name,email").eq("role","teacher").order("full_name"),
+   supabaseClient.from("teacher_subjects").select("teacher_id,subject_id,subjects(name)")
+  ]);
+  if(teacherError)throw teacherError;if(linkError)throw linkError;
+  if(!teachers?.length){box.textContent="لا توجد حسابات معلمين حتى الآن.";return;}
+  box.innerHTML=teachers.map(t=>{
+   const selected=(links||[]).filter(x=>x.teacher_id===t.id).map(x=>x.subject_id);
+   return '<form class="teacher-assignment-row" onsubmit="saveTeacherAssignments(event,\''+t.id+'\')"><div class="teacher-assignment-identity"><strong>'+qEscape(t.full_name||"معلم دون اسم")+'</strong><small>'+qEscape(t.email||"")+'</small></div>'+teacherSubjectCheckboxes(selected)+'<button class="outline-btn" type="submit">حفظ المواد</button></form>';
+  }).join("");
+ }catch(err){box.textContent="تعذر تحميل إسنادات المعلمين: "+(err.message||"خطأ غير معروف");}
+}
+async function saveTeacherAssignments(event,teacherId){
+ event.preventDefault();if(currentProfile?.role!=="admin")return;
+ const form=event.currentTarget,subject_ids=Array.from(form.querySelectorAll('input[name="teacher_subject_ids"]:checked')).map(x=>x.value),button=form.querySelector('button[type="submit"]');
+ if(!subject_ids.length){toast("يجب إسناد مادة واحدة على الأقل للمعلم.");return;}
+ button.disabled=true;
+ try{
+  const {data,error}=await supabaseClient.functions.invoke("create-teacher-user",{body:{action:"assign_subjects",teacher_id:teacherId,subject_ids}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  toast("تم تحديث مواد المعلم بنجاح.");await loadAdminTeacherAssignments();
+ }catch(err){toast("تعذر حفظ المواد: "+(err.message||"خطأ غير معروف"));}
  finally{button.disabled=false;}
 }
 function openPasswordChange(required=false){
