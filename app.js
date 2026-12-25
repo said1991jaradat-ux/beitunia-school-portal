@@ -91,7 +91,8 @@ async function loadSchoolNews(){
  const {data,error}=await supabaseClient.from("school_news").select("id,title,created_at").eq("is_active",true).order("created_at",{ascending:false}).limit(30);
  if(error){track.innerHTML="<span>مرحباً بكم في منصة مدرسة ذكور بيتونيا الثانوية</span>";return;}
  schoolNewsRows=data||[];
- track.innerHTML=schoolNewsRows.length?schoolNewsRows.map(n=>'<span class="news-ticker-item">'+qEscape(n.title)+'</span>').join('<span class="news-ticker-separator">✦</span>'):'<span>لا توجد أخبار جديدة حالياً</span>';
+ const newsMarkup=schoolNewsRows.length?schoolNewsRows.map(n=>'<span class="news-ticker-item">'+qEscape(n.title)+'</span>').join('<span class="news-ticker-separator">✦</span>'):'<span class="news-ticker-item">لا توجد أخبار جديدة حالياً</span>';
+ track.innerHTML=schoolNewsRows.length?newsMarkup+'<span class="news-ticker-separator">✦</span>'+newsMarkup:newsMarkup;
 }
 function renderAdminNewsPanel(){
  if(currentProfile?.role!=="admin")return;
