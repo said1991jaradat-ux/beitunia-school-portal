@@ -69,21 +69,28 @@
   .principal-message{margin-top:11px}
 }
 
-/* Campus photo as the home hero background */
+/* Campus photo with the school principal on the right */
 .hero{
-  grid-template-columns:1fr;
+  direction:ltr;
+  grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);
+  align-items:center;
+  gap:26px;
+  min-height:570px;
+  padding:38px 44px;
   background-image:
-    linear-gradient(90deg,rgba(8,35,57,.91) 0%,rgba(13,55,82,.78) 52%,rgba(13,55,82,.42) 100%),
+    linear-gradient(90deg,rgba(8,35,57,.91) 0%,rgba(13,55,82,.84) 52%,rgba(13,55,82,.76) 100%),
     url("912377732_1647800600719531_8592865414830133820_n.jpg");
   background-size:cover;
   background-position:center 43%;
   background-repeat:no-repeat;
 }
-.hero-copy{max-width:650px;text-shadow:0 1px 3px rgba(0,0,0,.22)}
+.hero-copy{direction:rtl;max-width:650px;text-shadow:0 1px 3px rgba(0,0,0,.22)}
 .hero-art{display:none}
+.principal-showcase{direction:rtl;width:100%;max-width:390px}
 @media(max-width:800px){
-  .hero{min-height:390px;background-position:center center;padding:30px 25px}
-  .hero-copy{max-width:100%}
+  .hero{direction:rtl;grid-template-columns:1fr;min-height:0;background-position:center center;padding:30px 22px;gap:22px}
+  .hero-copy{max-width:100%;width:100%}
+  .principal-showcase{max-width:440px;width:100%}
 }
 
 
