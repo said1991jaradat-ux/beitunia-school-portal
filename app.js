@@ -13,6 +13,7 @@ const SUPABASE_URL="https://wafnazyfcwbqeerhntna.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_kwOS3JAUKWEXGkc2_SUzPQ_uPs8hgJm";
 const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let currentProfile=null;
+let currentUserEmail="";
 let remoteQuestionRows=[];
 let subjectIdByName={};
 let teacherSubjectIds=[];
@@ -239,6 +240,9 @@ async function sendPasswordReset(){
 
 function setQuestionAccess(message){
  const allowed=!!currentProfile&&["teacher","admin"].includes(currentProfile.role);
+ let identity=document.getElementById("teacherSignedInAs");
+ if(allowed){if(!identity){identity=document.createElement("div");identity.id="teacherSignedInAs";identity.className="teacher-signed-in-as";document.querySelector("#teacher .page-heading")?.prepend(identity);}identity.textContent="الحساب المسجّل حالياً: "+(currentProfile.full_name||"المعلم")+(currentUserEmail?" — "+currentUserEmail:"");}
+ else identity?.remove();
  ["question-upload-panel","question-bank-panel"].forEach(cls=>{const el=document.querySelector("#teacher ."+cls);if(el)el.style.display=allowed?"":"none";});
  if(currentProfile?.role==="admin"){renderAdminNewsPanel();renderAdminUsersPanel();}else{document.getElementById("adminNewsPanel")?.remove();document.getElementById("adminUsersPanel")?.remove();}
  const features=document.querySelector(".teacher-features");if(features)features.style.display=allowed?"":"none";
@@ -265,15 +269,15 @@ async function demoLogin(event){
   const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",data.user.id).single();if(profileError)throw new Error("تم تسجيل الدخول لكن تعذر العثور على ملف الصلاحيات في profiles.");
   if(loginRole==="teacher"&&!["teacher","admin"].includes(profile.role))throw new Error("هذا الحساب غير مخوّل بدخول بوابة المعلم.");
   if(loginRole==="student"&&profile.role!=="student")throw new Error("استخدم بوابة المعلم لهذا الحساب.");
-  currentProfile=profile;closeLogin();if(profile.must_change_password){openPasswordChange(true);return;}await enterAuthenticatedPortal(profile);toast("تم تسجيل الدخول بنجاح.");
+  currentProfile=profile;currentUserEmail=data.user.email||email;closeLogin();if(profile.must_change_password){openPasswordChange(true);return;}await enterAuthenticatedPortal(profile);toast("تم تسجيل الدخول بنجاح.");
  }catch(err){toast(err.message||"تعذر تسجيل الدخول.");}finally{button.disabled=false;}
 }
-async function signOut(){try{await supabaseClient.auth.signOut();}catch(err){toast("تعذر تسجيل الخروج: "+(err.message||""));return;}currentProfile=null;teacherSubjectIds=[];subjectIdByName={};remoteQuestionRows=[];window.location.replace(window.location.pathname+"?student=1&refresh=16");}
+async function signOut(){try{await supabaseClient.auth.signOut();}catch(err){toast("تعذر تسجيل الخروج: "+(err.message||""));return;}currentProfile=null;currentUserEmail="";teacherSubjectIds=[];subjectIdByName={};remoteQuestionRows=[];window.location.replace(window.location.pathname+"?student=1&refresh=16");}
 async function restoreAuthSession(){
  if(!supabaseClient){setQuestionAccess("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");return;}
  supabaseClient.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){openPasswordChange(false);}if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();}});
  const {data:{session}}=await supabaseClient.auth.getSession();
- if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;try{if(profile.must_change_password){openPasswordChange(true);}else if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، المواد المسندة إليك: "+Object.keys(subjectIdByName).join("، "));renderManualQuestionPanel();}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
+ if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;currentUserEmail=session.user.email||"";try{if(profile.must_change_password){openPasswordChange(true);}else if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، المواد المسندة إليك: "+Object.keys(subjectIdByName).join("، "));renderManualQuestionPanel();}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
  setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();
 }
 
