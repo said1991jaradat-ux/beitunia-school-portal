@@ -137,7 +137,7 @@ function initPublicExamPortal(){
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initPublicExamPortal,{once:true});
 else initPublicExamPortal();
 
-function openPublicStudentPortal(){window.location.href=window.location.pathname+"?student=1&portal=20261225-3";}
+function openPublicStudentPortal(){if(typeof window.showView==="function")window.showView("student");const panel=document.querySelector("#student .student-exams-panel");if(panel)panel.innerHTML="<h2>المواد المتاحة للامتحان</h2><p>جارٍ تحميل المواد...</p>";loadPublicExamSubjects();}
 
 // Expose student portal handlers explicitly for inline page actions.
 window.openLogin=openLogin;window.openPublicStudentPortal=openPublicStudentPortal;window.loadPublicExamSubjects=loadPublicExamSubjects;window.startPublicExam=startPublicExam;window.loadPublicStudentHistory=loadPublicStudentHistory;window.loadPublicStaffResults=loadPublicStaffResults;window.goPublicQuestion=goPublicQuestion;window.savePublicAnswer=savePublicAnswer;window.confirmPublicSubmit=confirmPublicSubmit;window.submitPublicExam=submitPublicExam;
