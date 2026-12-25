@@ -86,7 +86,7 @@ async function deleteBankQuestion(index){
 }
 function setQuestionAccess(message){
  const allowed=!!currentProfile&&["teacher","admin"].includes(currentProfile.role);
- ["question-upload-panel","question-bank-panel"].forEach(cls=>{const el=document.querySelector("."+cls);if(el)el.style.display=allowed?"":"none";});
+ ["question-upload-panel","question-bank-panel"].forEach(cls=>{const el=document.querySelector("#teacher ."+cls);if(el)el.style.display=allowed?"":"none";});
  const features=document.querySelector(".teacher-features");if(features)features.style.display=allowed?"":"none";
  const p=document.querySelector("#teacher .page-heading p");if(p)p.textContent=message||(allowed?"تم تسجيل الدخول إلى بنك الأسئلة المشترك.":"يلزم تسجيل الدخول بحساب معلم أو مدير للوصول إلى بنك الأسئلة.");
  let action=document.getElementById("teacherLoginAction");
