@@ -250,7 +250,7 @@ async function saveTeacherAssignments(event,teacherId){
 }
 function openPasswordChange(required=false){
  let modal=document.getElementById("passwordChangeModal");
- if(!modal){modal=document.createElement("div");modal.id="passwordChangeModal";modal.className="modal-backdrop password-change-backdrop";modal.innerHTML='<div class="modal"><div class="modal-symbol">🔐</div><span class="eyebrow">حماية الحساب</span><h2>تغيير كلمة المرور</h2><p id="passwordChangeDescription"></p><form id="passwordChangeForm" onsubmit="saveNewPassword(event)"><label>كلمة المرور الجديدة<input id="newAccountPassword" type="password" minlength="8" autocomplete="new-password" required></label><label>تأكيد كلمة المرور<input id="confirmAccountPassword" type="password" minlength="8" autocomplete="new-password" required></label><button class="primary-btn full" type="submit">حفظ كلمة المرور</button></form></div>';document.body.appendChild(modal);}
+ if(!modal){modal=document.createElement("div");modal.id="passwordChangeModal";modal.className="modal-backdrop password-change-backdrop";modal.innerHTML='<div class="modal"><div class="modal-symbol">🔐</div><span class="eyebrow">حماية الحساب</span><h2>تغيير كلمة المرور</h2><p id="passwordChangeDescription"></p><form id="passwordChangeForm" onsubmit="saveNewPassword(event)"><label>كلمة المرور الجديدة<input id="newAccountPassword" type="password" minlength="8" autocomplete="new-password" required></label><label>تأكيد كلمة المرور<input id="confirmAccountPassword" type="password" minlength="8" autocomplete="new-password" required></label><button class="primary-btn full" type="submit">حفظ كلمة المرور</button></form><button type="button" class="outline-btn password-logout-btn" onclick="signOut()">تسجيل الخروج</button></div>';document.body.appendChild(modal);}
  modal.dataset.required=required?"true":"false";document.getElementById("passwordChangeDescription").textContent=required?"لأمان حسابك، يجب تعيين كلمة مرور جديدة قبل متابعة استخدام المنصة.":"أدخل كلمة مرور جديدة لإكمال استعادة حسابك.";modal.classList.add("open");
 }
 async function saveNewPassword(event){
@@ -397,6 +397,10 @@ async function submitStudentExam(event,automatic=false){
 }
 
 
+function scrollToTeacherSection(id){
+  const target=document.getElementById(id);
+  if(target){target.scrollIntoView({behavior:"smooth",block:"start"});target.classList.add("teacher-section-focus");setTimeout(()=>target.classList.remove("teacher-section-focus"),1100);}
+}
 function renderTeacherWorkspace(){
  if(!currentProfile||!["teacher","admin"].includes(currentProfile.role))return;
  let mp=document.getElementById("teacherMaterialsPanel");
