@@ -127,3 +127,16 @@ main{max-width:1640px}
 .news-ticker-separator{color:#f0bd4d}
 @keyframes school-news-scroll{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 @media(max-width:600px){.news-ticker{gap:8px;padding:7px 12px}.news-ticker-label{font-size:11px;padding:5px 8px}.news-ticker-track{animation-duration:14s}}
+
+/* Teacher account administration and password recovery */
+.admin-teacher-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}
+.admin-teacher-form label{display:grid;gap:7px;font-size:12px;font-weight:700;color:var(--ink)}
+.admin-teacher-form input{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+.admin-teacher-form button{min-height:44px}
+.password-reset-link{display:block;width:100%;margin-top:10px;color:var(--blue);background:transparent;border:0;font-size:12px;text-decoration:underline}
+.password-change-backdrop{z-index:30}
+.password-change-backdrop .modal{max-width:460px}
+.password-change-backdrop form{display:grid;gap:14px;margin-top:20px}
+.password-change-backdrop label{display:grid;gap:7px;font-size:12px;font-weight:700}
+.password-change-backdrop input{width:100%;padding:12px;border:1px solid var(--line);border-radius:9px}
+@media(max-width:700px){.admin-teacher-form{grid-template-columns:1fr}}
