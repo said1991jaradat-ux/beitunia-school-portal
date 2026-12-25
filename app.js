@@ -28,7 +28,7 @@ function renderMaterials(list=materials){
  const grid=document.getElementById("materialGrid");if(!grid)return;
  grid.innerHTML=list.map(m=>{
   const names=publicTeacherNamesBySubject[m.name]||(m.teacher?[m.teacher]:[]);
-  return `<article class="material-card"><div class="subject-icon">${m.icon}</div><h3>${m.name}</h3><p>${m.desc}</p>${names.length?`<p class="subject-teacher">المعلم${names.length>1?"ون":""}: <strong>${names.map(qEscape).join("، ")}</strong></p>`:""}<span class="tag">الفرع ${m.branch}</span><div style="margin-top:15px"><button type="button" onclick="toast('سيتم إضافة ملفات المادة بعد تجهيز محتواها')">عرض الملفات التعليمية</button></div></article>`;
+  return `<article class="material-card"><div class="subject-icon">${m.icon}</div><h3>${m.name}</h3><p>${m.desc}</p>${names.length?`<p class="subject-teacher">المعلم${names.length>1?"ون":""}: <strong>${names.map(qEscape).join("، ")}</strong></p>`:""}<span class="tag">الفرع ${m.branch}</span><div style="margin-top:15px"><button type="button" onclick="openPublicSubjectMaterials('${qEscape(m.name)}')">عرض الدروس والملفات</button></div></article>`;
  }).join("");
 }
 async function loadPublicTeacherNames(){
@@ -43,6 +43,37 @@ async function loadPublicTeacherNames(){
  }catch(err){console.warn("تعذر تحميل أسماء المعلمين:",err.message);}
 }
 function filterMaterials(){const q=(document.getElementById("materialSearch")?.value||"").trim();const b=document.getElementById("branchFilter")?.value||"all";renderMaterials(materials.filter(m=>(m.name.includes(q)||m.desc.includes(q))&&(b==="all"||m.branch===b)));}
+async function openPublicSubjectMaterials(subjectName){
+ let modal=document.getElementById("publicSubjectMaterialsModal");
+ if(!modal){modal=document.createElement("div");modal.id="publicSubjectMaterialsModal";modal.className="bank-edit-overlay";modal.innerHTML='<div class="bank-edit-dialog" role="dialog" aria-modal="true" style="max-width:850px;max-height:85vh;overflow:auto"><div class="bank-edit-head"><div><span class="eyebrow">المكتبة التعليمية</span><h2 id="publicSubjectMaterialsTitle"></h2><p>الدروس والملفات التي نشرها معلمو المادة.</p></div><button type="button" class="bank-edit-close" onclick="closePublicSubjectMaterials()">×</button></div><div id="publicSubjectMaterialsBody"></div></div>';document.body.appendChild(modal);}
+ modal.querySelector("#publicSubjectMaterialsTitle").textContent=subjectName;
+ const body=modal.querySelector("#publicSubjectMaterialsBody");body.innerHTML='<p class="upload-status">جارٍ تحميل المحتوى المنشور...</p>';modal.classList.add("open");
+ try{
+  const {data,error}=await supabaseClient.from("materials").select("id,title,description,unit_name,lesson_name,content_text,external_url,material_type,file_path,created_at").eq("is_published",true).eq("subjects.name",subjectName).order("created_at",{ascending:false});
+  if(error)throw error;
+  if(!data?.length){body.innerHTML='<div class="bank-empty">لا توجد دروس أو ملفات منشورة لهذه المادة حالياً.</div>';return;}
+  const grouped={};data.forEach(item=>{const unit=item.unit_name||"مواد إضافية";(grouped[unit]??=[]).push(item);});
+  let html="";
+  for(const [unit,items] of Object.entries(grouped)){
+   html+='<section class="question-bank-panel" style="margin:14px 0;padding:16px"><h3>'+qEscape(unit)+'</h3>';
+   for(const item of items){
+    html+='<article class="exam-list-item" style="display:block;margin:10px 0"><strong>'+qEscape(item.lesson_name?item.lesson_name+" — "+item.title:item.title)+'</strong>';
+    if(item.description)html+='<p>'+qEscape(item.description)+'</p>';
+    if(item.content_text)html+='<div style="white-space:pre-wrap;line-height:1.9;margin:10px 0">'+qEscape(item.content_text)+'</div>';
+    if(item.external_url)html+='<p><a href="'+qEscape(item.external_url)+'" target="_blank" rel="noopener noreferrer">فتح الرابط أو الفيديو ↗</a></p>';
+    if(item.file_path){
+     const {data:signed,error:signedError}=await supabaseClient.storage.from("learning-materials").createSignedUrl(item.file_path,3600);
+     if(!signedError&&signed?.signedUrl)html+='<p><a href="'+qEscape(signed.signedUrl)+'" target="_blank" rel="noopener noreferrer">فتح / تنزيل الملف ↗</a></p>';
+     else html+='<p class="upload-status error">تعذر فتح الملف حالياً؛ تحقق من صلاحية قراءة ملفات المحتوى المنشور.</p>';
+    }
+    html+='</article>';
+   }
+   html+='</section>';
+  }
+  body.innerHTML=html;
+ }catch(err){body.innerHTML='<p class="upload-status error">تعذر تحميل محتوى المادة: '+qEscape(err.message)+'</p>';}
+}
+function closePublicSubjectMaterials(){document.getElementById("publicSubjectMaterialsModal")?.classList.remove("open");}
 function openLogin(role){loginRole=role;document.getElementById("loginEyebrow").textContent=role==="teacher"?"بوابة المعلم":"بوابة الطالب";document.getElementById("loginTitle").textContent=role==="teacher"?"تسجيل دخول المعلم":"تسجيل دخول الطالب";document.getElementById("loginDescription").textContent=role==="teacher"?"أدخل البريد الإلكتروني وكلمة المرور لحساب المعلم أو المدير.":"أدخل بيانات حساب الطالب المدرسي لعرض الامتحانات المتاحة.";document.getElementById("loginSymbol").textContent=role==="teacher"?"✎":"🎓";document.getElementById("loginModal").classList.add("open");}
 function closeLogin(){document.getElementById("loginModal")?.classList.remove("open");}
 function qNorm(v){return String(v??"").trim().toLowerCase().replace(/[\u064B-\u065F\u0670]/g,"").replace(/[ـ\s_]+/g," ");}
