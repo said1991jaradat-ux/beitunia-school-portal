@@ -93,6 +93,7 @@
       <label>البريد الإلكتروني للحساب المعتمد<input required type="email" autocomplete="username" placeholder="name@example.com"></label>
       <label>كلمة المرور<input required type="password" autocomplete="current-password" placeholder="أدخل كلمة المرور"></label>
       <button class="primary-btn full" type="submit">تسجيل الدخول</button>
+      <button class="text-btn password-reset-link" type="button" onclick="sendPasswordReset()">نسيت كلمة المرور؟ استرجاع عبر البريد الإلكتروني</button>
     </form>
     <small class="modal-foot">يُستخدم حساب المعلم أو مدير المنصة المعتمد للوصول إلى بنك الأسئلة المشترك.</small>
   </div>
@@ -100,6 +101,6 @@
 <div class="toast" id="toast"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261225-6"></script>
+<script src="app.js?v=20261225-7"></script>
 <script src="public-exams.js?v=20261225-14"></script>
 </body></html>
