@@ -407,7 +407,7 @@ function renderTeacherWorkspace(){
  if(!mp){mp=document.createElement("section");mp.id="teacherMaterialsPanel";mp.className="question-upload-panel";document.querySelector("#teacher .teacher-features")?.after(mp);}
  mp.innerHTML='<div class="upload-heading"><div><span class="eyebrow">إدارة المحتوى التعليمي</span><h2>موادي والدروس والملفات</h2><p>أضف درساً نصياً أو ملفاً أو فيديو لمادة مسندة إليك.</p></div><span class="upload-icon">📚</span></div>'+
  '<form id="teacherMaterialForm" class="manual-question-form" onsubmit="saveTeacherMaterial(event)">'+
- '<label>المادة<select id="teacherMaterialSubject" required>'+teacherSubjectOptions()+'</select></label>'+
+ '<label>المادة<select id="teacherMaterialSubject" required><option value="">اختر المادة</option>'+Object.entries(subjectIdByName).map(([name,id])=>'<option value="'+qEscape(id)+'">'+qEscape(name)+'</option>').join("")+'</select></label>'+
  '<label>نوع المحتوى<select id="teacherMaterialType"><option value="lesson">درس نصي</option><option value="pdf">ملف / كتاب</option><option value="video">فيديو</option><option value="link">رابط خارجي</option></select></label>'+
  '<label>عنوان المحتوى<input id="teacherMaterialTitle" maxlength="180" required></label><label>الوحدة<input id="teacherMaterialUnit" maxlength="120"></label><label>الدرس<input id="teacherMaterialLesson" maxlength="120"></label>'+
  '<label class="manual-question-full">وصف مختصر<textarea id="teacherMaterialDescription" rows="2"></textarea></label>'+
