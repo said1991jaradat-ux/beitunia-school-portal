@@ -82,7 +82,7 @@ const qAliases={unit_lesson:["الوحدة / الدرس","الوحدة/الدر�
 function qField(row,key){const aliases=qAliases[key].map(qNorm);const found=Object.keys(row).find(k=>aliases.includes(qNorm(k)));return found===undefined?"":String(row[found]??"").trim();}
 function questionFingerprint(q){const o=q.options||{};const opts=Array.isArray(o)?o:[o.A??"",o.B??"",o.C??"",o.D??""];return [qNorm(q.subject||""),qNorm(q.unit_lesson||[q.unit_name,q.lesson_name].filter(Boolean).join(" / ")),qNorm(q.question_text||""),...opts.map(qNorm),qNorm(q.correct_answer??"")].join("|");}
 function readQuestionBank(){return remoteQuestionRows;}
-function refreshSavedQuestionCount(){const el=document.getElementById("savedQuestionCount");if(el)el.textContent=currentProfile?"إجمالي الأسئلة المشتركة: "+remoteQuestionRows.length:"سجّل الدخول لعرض بنك الأسئلة المشترك.";}
+async function refreshSavedQuestionCount(){const el=document.getElementById("savedQuestionCount");if(!el)return;if(!currentProfile){el.textContent="سجّل الدخول لعرض بنك الأسئلة المشترك.";return;}el.textContent="جارٍ حساب إجمالي الأسئلة المشتركة...";const {count,error}=await supabaseClient.from("questions").select("id",{count:"exact",head:true});if(error){el.textContent="تعذر حساب إجمالي الأسئلة حالياً.";console.error("Question count error:",error);return;}el.textContent="إجمالي الأسئلة المشتركة: "+Number(count||0).toLocaleString("ar");}
 
 async function handleQuestionFile(event){
  const file=event.target.files?.[0];if(!file)return;
