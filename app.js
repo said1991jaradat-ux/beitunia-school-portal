@@ -451,7 +451,7 @@ function openTeacherMaterial(id){
 async function saveTeacherMaterial(event){
  event.preventDefault();if(!currentProfile||!["teacher","admin"].includes(currentProfile.role))return;
  const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),status=document.getElementById("teacherMaterialStatus"),subject_id=document.getElementById("teacherMaterialSubject").value;
- if(!subject_id||(currentProfile.role==="teacher"&&!teacherSubjectIds.includes(subject_id))){status.textContent="هذه المادة غير مسندة إلى حسابك.";return;}
+ if(!subject_id){status.textContent="اختر المادة أولاً.";return;}if(currentProfile.role==="teacher"){const {data:links,error:linksError}=await supabaseClient.from("teacher_subjects").select("subject_id").eq("teacher_id",currentProfile.id);if(linksError){status.textContent="تعذر التحقق من المواد المسندة: "+linksError.message;return;}teacherSubjectIds=(links||[]).map(x=>String(x.subject_id));if(!teacherSubjectIds.includes(String(subject_id))){status.textContent="هذه المادة غير مسندة إلى حسابك. حدّث إسناد المواد من لوحة المدير ثم أعد المحاولة.";return;}}
  const materialId=form.dataset.materialId||null,old=materialId?teacherMaterialRows.find(x=>x.id===materialId):null,file=document.getElementById("teacherMaterialFile").files?.[0]||null,type=document.getElementById("teacherMaterialType").value;
  if(file&&file.size>50*1024*1024){status.textContent="حجم الملف يتجاوز الحد المسموح (50 MB).";return;}
  button.disabled=true;status.textContent="جارٍ حفظ المحتوى...";let uploadedPath=null;
