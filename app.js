@@ -98,16 +98,36 @@ async function handleQuestionFile(event){
 }
 function renderQuestionPreview(){const wrap=document.getElementById("questionPreviewWrap"),body=document.getElementById("questionPreviewBody");wrap.hidden=false;document.getElementById("questionPreviewCount").textContent="("+pendingQuestionRows.length+")";body.innerHTML=pendingQuestionRows.slice(0,100).map(q=>'<tr class="'+(q.issues.length?"row-error":"")+'"><td>'+q.rowNumber+'</td><td>'+qEscape(q.subject)+'</td><td>'+qEscape(q.question)+'</td><td>اختيار من متعدد</td><td>'+qEscape(q.answer)+'</td><td>'+(q.issues.length?qEscape(q.issues.join("، ")):"سليم")+'</td></tr>').join("");if(pendingQuestionRows.length>100)body.insertAdjacentHTML("beforeend",'<tr><td colspan="6">تُعرض أول 100 نتيجة فقط.</td></tr>');}
 
-async function importQuestionRows(){
+async async function importQuestionRows(){
  if(!currentProfile){toast("سجّل الدخول أولاً.");return;}
  if(!pendingQuestionRows.length||pendingQuestionRows.some(q=>q.issues.length))return;
  const button=document.getElementById("importQuestionsBtn");button.disabled=true;
  try{
-  const known=new Set(remoteQuestionRows.map(questionFingerprint));const batch=[];let duplicates=0;
-  for(const q of pendingQuestionRows){const row={subject:q.subject,unit_lesson:q.unitLesson,question_text:q.question,options:q.options,correct_answer:q.answer};const key=questionFingerprint(row);if(known.has(key)){duplicates++;continue;}known.add(key);const subject_id=subjectIdByName[q.subject];if(!subject_id||(currentProfile.role==="teacher"&&!teacherSubjectIds.includes(subject_id)))throw new Error("المادة غير مسندة إلى حسابك: "+q.subject);batch.push({subject_id,created_by:currentProfile.id,unit_name:q.unit,lesson_name:q.lesson,question_text:q.question,question_type:"mcq",options:q.options,correct_answer:q.answer,points:1});}
+  const subjectIds=[...new Set(pendingQuestionRows.map(q=>subjectIdByName[q.subject]).filter(Boolean))];
+  if(!subjectIds.length)throw new Error("لم يتم تحديد مادة صالحة للاستيراد.");
+  if(currentProfile.role==="teacher"&&subjectIds.some(id=>!teacherSubjectIds.includes(id)))throw new Error("توجد مادة غير مسندة إلى حسابك.");
+  const existingTexts=new Set();
+  for(const subject_id of subjectIds){
+   for(let from=0;;from+=1000){
+    const {data,error}=await supabaseClient.from("questions").select("question_text").eq("subject_id",subject_id).range(from,from+999);
+    if(error)throw error;
+    const page=data||[];
+    page.forEach(q=>existingTexts.add(subject_id+"|"+qNorm(q.question_text)));
+    if(page.length<1000)break;
+   }
+  }
+  const batch=[];let duplicates=0;
+  for(const q of pendingQuestionRows){
+   const subject_id=subjectIdByName[q.subject];
+   if(!subject_id||(currentProfile.role==="teacher"&&!teacherSubjectIds.includes(subject_id)))throw new Error("المادة غير مسندة إلى حسابك: "+q.subject);
+   const textKey=subject_id+"|"+qNorm(q.question);
+   if(existingTexts.has(textKey)){duplicates++;continue;}
+   existingTexts.add(textKey);
+   batch.push({subject_id,created_by:currentProfile.id,unit_name:q.unit,lesson_name:q.lesson,question_text:q.question,question_type:"mcq",options:q.options,correct_answer:q.answer,points:1});
+  }
   let added=0;
   for(const row of batch){const {error}=await supabaseClient.from("questions").insert(row);if(error){if(error.code==="23505"){duplicates++;continue;}throw error;}added++;}
-  pendingQuestionRows=[];document.getElementById("questionPreviewWrap").hidden=true;document.getElementById("questionFile").value="";document.getElementById("questionFileName").textContent="لم يتم اختيار ملف بعد";document.getElementById("questionUploadStatus").className="upload-status success";document.getElementById("questionUploadStatus").textContent="تم حفظ "+added+" سؤالاً في البنك المشترك، وتجاوز "+duplicates+" سؤالاً مكرراً.";await loadRemoteQuestionBank();toast("تم حفظ الأسئلة في قاعدة البيانات المشتركة.");
+  pendingQuestionRows=[];document.getElementById("questionPreviewWrap").hidden=true;document.getElementById("questionFile").value="";document.getElementById("questionFileName").textContent="لم يتم اختيار ملف بعد";document.getElementById("questionUploadStatus").className="upload-status success";document.getElementById("questionUploadStatus").textContent="تم حفظ "+added+" سؤالاً جديداً، وتجاوز "+duplicates+" سؤالاً موجوداً بنفس النص.";await loadRemoteQuestionBank();toast("تم حفظ الأسئلة الجديدة وتجاوز المكرر.");
  }catch(err){toast("تعذر حفظ الأسئلة: "+(err.message||"خطأ غير معروف"));button.disabled=false;}
 }
 function downloadQuestionTemplate(){
