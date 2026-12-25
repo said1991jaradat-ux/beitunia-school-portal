@@ -122,7 +122,11 @@ async function loadPublicStaffResults(){
   if(!Array.isArray(rows))throw new Error("وصل رد غير متوقع من قاعدة البيانات: "+JSON.stringify(rows).slice(0,400));
   const esc=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const isAdmin=currentProfile?.role==="admin";
-  content.innerHTML='<p>عدد النتائج في المواد المسندة: <strong>'+rows.length+'</strong></p>'+
+  const percentages=rows.map(r=>Number(r.total)>0?(Number(r.score)/Number(r.total))*100:0);
+  const average=percentages.length?percentages.reduce((a,b)=>a+b,0)/percentages.length:0;
+  const passed=percentages.filter(x=>x>=50).length;
+  const stats='<div class="teacher-result-stats" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0"><div class="exam-list-item"><strong>'+rows.length+'</strong><span>إجمالي النتائج</span></div><div class="exam-list-item"><strong>'+average.toFixed(1)+'%</strong><span>متوسط العلامات</span></div><div class="exam-list-item"><strong>'+(percentages.length?(passed/percentages.length*100).toFixed(1):"0.0")+'%</strong><span>نسبة النجاح (50% فأعلى)</span></div></div>';
+  content.innerHTML=stats+'<p>عدد النتائج في المواد المسندة: <strong>'+rows.length+'</strong></p>'+
    (rows.length?'<div class="table-scroll"><table class="question-preview"><thead><tr><th>اسم الطالب</th><th>المادة</th><th>المعلم</th><th>العلامة</th><th>الصحيحة</th><th>الخاطئة</th><th>تاريخ التسليم</th>'+(isAdmin?'<th>إجراء</th>':'')+'</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.student_name)+'</td><td>'+esc(r.subject_name)+'</td><td>'+esc(r.teacher_name)+'</td><td>'+esc(r.score)+' / '+esc(r.total)+'</td><td>'+esc(r.correct_count)+'</td><td>'+esc(r.wrong_count)+'</td><td>'+esc(r.submitted_at?new Date(r.submitted_at).toLocaleString("ar-PS"):"—")+'</td>'+(isAdmin?'<td><button type="button" class="outline-btn" onclick="deletePublicExamResult(\''+esc(r.id)+'\')">حذف</button></td>':'')+'</tr>').join("")+'</tbody></table></div>':'<p class="upload-status">لا توجد نتائج مسلّمة في موادك حتى الآن.</p>');
  }catch(e){
   console.error("public_exam_staff_results:",e);
