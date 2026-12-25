@@ -28,32 +28,11 @@ drop policy if exists "teachers read assigned questions" on public.questions;
 drop policy if exists "teachers insert assigned questions" on public.questions;
 drop policy if exists "teachers update assigned questions" on public.questions;
 drop policy if exists "teachers delete assigned questions" on public.questions;
-drop policy if exists "admins manage all questions" on public.questions;
-create policy "admins manage all questions" on public.questions
+drop policy if exists "teachers manage assigned questions" on public.questions;
+create policy "teachers manage assigned questions" on public.questions
   for all to authenticated
-  using (public.current_role() = 'admin')
-  with check (public.current_role() = 'admin');
-create policy "teachers read assigned questions" on public.questions
-  for select to authenticated
-  using (exists (
-    select 1 from public.teacher_subjects ts
-    where ts.teacher_id = auth.uid() and ts.subject_id = questions.subject_id
-  ));
-create policy "teachers insert own questions in assigned subjects" on public.questions
-  for insert to authenticated
-  with check (
-    public.current_role() = 'teacher'
-    and created_by = auth.uid()
-    and exists (
-      select 1 from public.teacher_subjects ts
-      where ts.teacher_id = auth.uid() and ts.subject_id = questions.subject_id
-    )
-  );
-create policy "teachers update own questions in assigned subjects" on public.questions
-  for update to authenticated
   using (
     public.current_role() = 'teacher'
-    and created_by = auth.uid()
     and exists (
       select 1 from public.teacher_subjects ts
       where ts.teacher_id = auth.uid() and ts.subject_id = questions.subject_id
@@ -61,17 +40,6 @@ create policy "teachers update own questions in assigned subjects" on public.que
   )
   with check (
     public.current_role() = 'teacher'
-    and created_by = auth.uid()
-    and exists (
-      select 1 from public.teacher_subjects ts
-      where ts.teacher_id = auth.uid() and ts.subject_id = questions.subject_id
-    )
-  );
-create policy "teachers delete own questions in assigned subjects" on public.questions
-  for delete to authenticated
-  using (
-    public.current_role() = 'teacher'
-    and created_by = auth.uid()
     and exists (
       select 1 from public.teacher_subjects ts
       where ts.teacher_id = auth.uid() and ts.subject_id = questions.subject_id
