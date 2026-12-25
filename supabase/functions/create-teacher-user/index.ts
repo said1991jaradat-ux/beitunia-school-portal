@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
       const email = String(body.email ?? "").trim().toLowerCase();
       const full_name = String(body.full_name ?? "").trim();
       const password = String(body.password ?? "");
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return json({ error: "البريد الإلكتروني غير صالح." }, 400);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "البريد الإلكتروني غير صالح." }, 400);
       if (!full_name || full_name.length > 120) return json({ error: "أدخل اسم المعلم بشكل صحيح." }, 400);
       if (password && password.length < 8) return json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل." }, 400);
       const { data: teacher, error: teacherError } = await adminClient.from("profiles").select("id,role").eq("id", teacherId).single();
