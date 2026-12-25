@@ -194,3 +194,10 @@ main{max-width:1640px}
 .teacher-assignment-details[open]>summary{background:#f4f8fa;border-bottom:1px solid #e1e9ed}
 .teacher-assignment-details .teacher-assignment-row{margin:0;padding:18px;border:0;border-radius:0;background:#fbfdfe}
 @media(max-width:600px){.teacher-assignment-details>summary{padding:13px}.teacher-assignment-details .teacher-assignment-row{padding:13px}.teacher-summary-hint{font-size:10px}}
+
+
+/* Floating school WhatsApp contact button */
+.school-whatsapp-button{position:fixed;left:22px;bottom:22px;z-index:10000;display:inline-flex;align-items:center;gap:10px;padding:12px 17px;border-radius:999px;background:#20b85a;color:#fff;text-decoration:none;font-size:13px;font-weight:800;box-shadow:0 8px 24px rgba(15,90,48,.28);transition:transform .18s ease,box-shadow .18s ease}
+.school-whatsapp-button:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(15,90,48,.34);background:#159e4a}
+.school-whatsapp-button svg{width:25px;height:25px;flex:0 0 25px}
+@media(max-width:600px){.school-whatsapp-button{left:14px;bottom:14px;padding:12px 15px;font-size:12px}.school-whatsapp-button svg{width:23px;height:23px;flex-basis:23px}}
