@@ -162,7 +162,9 @@ async function saveNewPassword(event){
  if(p.length<8){toast("كلمة المرور يجب أن تكون 8 أحرف على الأقل.");return;}if(p!==cp){toast("كلمتا المرور غير متطابقتين.");return;}
  button.disabled=true;
  try{const {error}=await supabaseClient.auth.updateUser({password:p});if(error)throw error;
-  if(currentProfile?.id){const {error:pe}=await supabaseClient.from("profiles").update({must_change_password:false}).eq("id",currentProfile.id);if(pe)throw pe;currentProfile.must_change_password=false;}
+  const {error:completeError}=await supabaseClient.rpc("complete_password_change");if(completeError)throw completeError;
+  if(!currentProfile){const {data:{user}}=await supabaseClient.auth.getUser();if(user){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",user.id).maybeSingle();if(profile)currentProfile=profile;}}
+  if(currentProfile)currentProfile.must_change_password=false;
   document.getElementById("passwordChangeModal").classList.remove("open");document.getElementById("passwordChangeForm").reset();toast("تم تحديث كلمة المرور بنجاح.");
   if(currentProfile)await enterAuthenticatedPortal(currentProfile);else window.location.replace(window.location.pathname);
  }catch(err){toast("تعذر تحديث كلمة المرور: "+err.message);}finally{button.disabled=false;}
