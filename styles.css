@@ -72,7 +72,8 @@
 /* Campus photo with the school principal on the right */
 .hero{
   direction:ltr;
-  grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);
+  grid-template-areas:"hero-copy principal";
+  grid-template-columns:minmax(0,1fr) minmax(350px,410px);
   align-items:center;
   gap:26px;
   min-height:570px;
@@ -84,11 +85,11 @@
   background-position:center 43%;
   background-repeat:no-repeat;
 }
-.hero-copy{direction:rtl;max-width:650px;text-shadow:0 1px 3px rgba(0,0,0,.22)}
+.hero-copy{grid-area:hero-copy;direction:rtl;justify-self:start;max-width:650px;text-shadow:0 1px 3px rgba(0,0,0,.22)}
 .hero-art{display:none}
-.principal-showcase{direction:rtl;width:100%;max-width:390px}
+.principal-showcase{grid-area:principal;direction:rtl;justify-self:end;width:100%;max-width:390px;margin-right:0;margin-left:auto}
 @media(max-width:800px){
-  .hero{direction:rtl;grid-template-columns:1fr;min-height:0;background-position:center center;padding:30px 22px;gap:22px}
+  .hero{direction:rtl;grid-template-areas:"hero-copy" "principal";grid-template-columns:1fr;min-height:0;background-position:center center;padding:30px 22px;gap:22px}
   .hero-copy{max-width:100%;width:100%}
   .principal-showcase{max-width:440px;width:100%}
 }
