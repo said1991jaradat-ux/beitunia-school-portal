@@ -153,7 +153,7 @@ async function createTeacherAccount(event){
  if(!subject_ids.length){status.textContent="اختر مادة واحدة على الأقل للمعلم.";return;}
  button.disabled=true;status.textContent="جارٍ إنشاء الحساب وإسناد المواد...";
  try{
-  const {data,error}=await supabaseClient.functions.invoke("create-teacher-user",{body:{email,password,full_name:name,subject_ids}});
+  const {data,error}=await supabaseClient.functions.invoke("rapid-api",{body:{email,password,full_name:name,subject_ids}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
   status.textContent="تم إنشاء حساب المعلم وإسناد "+subject_ids.length+" مادة بنجاح. البريد: "+email+" — يجب تغيير كلمة المرور عند أول دخول.";
   document.getElementById("adminTeacherForm").reset();await loadAdminTeacherAssignments();toast("تم إنشاء حساب المعلم وإسناد مواده.");
@@ -182,7 +182,7 @@ async function saveTeacherAssignments(event,teacherId){
  if(!subject_ids.length){toast("يجب إسناد مادة واحدة على الأقل للمعلم.");return;}
  button.disabled=true;
  try{
-  const {data,error}=await supabaseClient.functions.invoke("create-teacher-user",{body:{action:"assign_subjects",teacher_id:teacherId,subject_ids}});
+  const {data,error}=await supabaseClient.functions.invoke("rapid-api",{body:{action:"assign_subjects",teacher_id:teacherId,subject_ids}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
   toast("تم تحديث مواد المعلم بنجاح.");await loadAdminTeacherAssignments();
  }catch(err){toast("تعذر حفظ المواد: "+(err.message||"خطأ غير معروف"));}
