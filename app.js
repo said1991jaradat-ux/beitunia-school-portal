@@ -15,6 +15,7 @@ const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISH
 let currentProfile=null;
 let remoteQuestionRows=[];
 let subjectIdByName={};
+let teacherSubjectIds=[];
 let pendingQuestionRows=[];
 let loginRole="student";
 
@@ -61,7 +62,7 @@ async function importQuestionRows(){
 function renderQuestionBank(){
  const body=document.getElementById("questionBankBody");if(!body)return;
  const query=(document.getElementById("bankSearch")?.value||"").trim().toLowerCase();const subject=document.getElementById("bankSubjectFilter")?.value||"";
- const visible=remoteQuestionRows.map((q,index)=>({...q,_index:index})).filter(q=>(!subject||q.subject===subject)&&(!query||[q.question_text,q.unit_lesson,q.unit_name,q.lesson_name,q.subject].join(" ").toLowerCase().includes(query)));
+ const visible=remoteQuestionRows.map((q,index)=>({...q,_index:index})).filter(q=>(currentProfile?.role==="admin"||teacherSubjectIds.includes(q.subject_id))&&(!subject||q.subject===subject)&&(!query||[q.question_text,q.unit_lesson,q.unit_name,q.lesson_name,q.subject].join(" ").toLowerCase().includes(query)));
  document.getElementById("bankSummary").textContent="عدد الأسئلة: "+remoteQuestionRows.length+" | المعروض: "+visible.length;
  body.innerHTML=visible.map(q=>'<tr><td>'+(q._index+1)+'</td><td>'+qEscape(q.subject)+'</td><td>'+qEscape(q.unit_lesson||"—")+'</td><td>'+qEscape(q.question_text)+'</td><td>'+qEscape(q.correct_answer)+'</td><td><div class="bank-actions"><button type="button" onclick="editBankQuestion('+q._index+')">تعديل</button><button type="button" class="delete-question" onclick="deleteBankQuestion('+q._index+')">حذف</button></div></td></tr>').join("");
  document.getElementById("bankEmpty").hidden=visible.length>0;
@@ -205,10 +206,7 @@ async function saveNewPassword(event){
   if(currentProfile)await enterAuthenticatedPortal(currentProfile);else window.location.replace(window.location.pathname);
  }catch(err){toast("تعذر تحديث كلمة المرور: "+err.message);}finally{button.disabled=false;}
 }
-async function enterAuthenticatedPortal(profile){
- if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}
- else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل بقاعدة البيانات المشتركة.");showView("teacher");}
-}
+async function enterAuthenticatedPortal(profile){if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، المواد المسندة إليك: "+Object.keys(subjectIdByName).join("، "));showView("teacher");renderManualQuestionPanel();renderExamBuilder();}}
 async function sendPasswordReset(){
  const email=document.querySelector('#loginModal input[autocomplete="username"]')?.value.trim().toLowerCase();
  if(!email){toast("أدخل بريدك الإلكتروني أولاً ثم اضغط استرجاع كلمة المرور.");return;}
@@ -229,7 +227,9 @@ function setQuestionAccess(message){
  if(allowed){if(!signout){signout=document.createElement("button");signout.id="teacherSignOut";signout.className="outline-btn";signout.textContent="تسجيل الخروج";signout.onclick=signOut;document.querySelector("#teacher .page-heading")?.appendChild(signout);}}
  else if(signout)signout.remove();
 }
-async function loadRemoteSubjects(){const {data,error}=await supabaseClient.from("subjects").select("id,name").eq("branch","أدبي");if(error)throw error;subjectIdByName=Object.fromEntries((data||[]).map(s=>[s.name,s.id]));}
+async function loadRemoteSubjects(){const {data:all,error}=await supabaseClient.from("subjects").select("id,name").eq("branch","أدبي").order("name");if(error)throw error;let allowed=all||[];if(currentProfile?.role==="teacher"){const {data:links,error:le}=await supabaseClient.from("teacher_subjects").select("subject_id").eq("teacher_id",currentProfile.id);if(le)throw le;teacherSubjectIds=(links||[]).map(x=>x.subject_id);allowed=allowed.filter(s=>teacherSubjectIds.includes(s.id));}else teacherSubjectIds=allowed.map(s=>s.id);subjectIdByName=Object.fromEntries(allowed.map(s=>[s.name,s.id]));syncTeacherSubjectControls();}
+function teacherSubjectOptions(empty=true){return (empty?'<option value="">اختر المادة</option>':"")+Object.keys(subjectIdByName).map(n=>'<option value="'+qEscape(n)+'">'+qEscape(n)+'</option>').join("");}
+function syncTeacherSubjectControls(){const s=document.getElementById("questionSubject"),f=document.getElementById("bankSubjectFilter"),e=document.getElementById("examSubject");if(s)s.innerHTML=teacherSubjectOptions();if(f)f.innerHTML='<option value="">جميع موادي</option>'+teacherSubjectOptions(false);if(e){e.innerHTML=teacherSubjectOptions();renderExamQuestionChoices();}}
 function remoteToLocal(q){const options=q.options||{};const answer=typeof q.correct_answer==="string"?q.correct_answer:(q.correct_answer?.text??q.correct_answer??"");return{...q,subject:q.subjects?.name||"",unit_lesson:[q.unit_name,q.lesson_name].filter(Boolean).join(" / "),correct_answer:answer,options};}
 async function loadRemoteQuestionBank(){const {data,error}=await supabaseClient.from("questions").select("id,subject_id,unit_name,lesson_name,question_text,question_type,options,correct_answer,points,explanation,created_at,subjects(name)").order("created_at",{ascending:false});if(error)throw error;remoteQuestionRows=(data||[]).map(remoteToLocal);renderQuestionBank();refreshSavedQuestionCount();}
 async function demoLogin(event){
