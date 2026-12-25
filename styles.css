@@ -162,3 +162,20 @@ main{max-width:1640px}
 .manual-question-full,.manual-question-options{grid-column:1/-1}
 .manual-question-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:650px){.manual-question-form,.manual-question-options{grid-template-columns:1fr}.manual-question-full,.manual-question-options{grid-column:auto}}
+
+
+/* Teacher portal navigation and account controls */
+.teacher-quick-nav{display:flex;flex-wrap:wrap;gap:10px;padding:14px;margin:0 0 22px;background:#eaf2f6;border:1px solid #dce7ed;border-radius:16px;position:sticky;top:8px;z-index:5;box-shadow:0 5px 18px rgba(18,59,93,.07)}
+.teacher-quick-nav button{border:1px solid #d5e1e8;background:#fff;color:#174664;border-radius:10px;padding:10px 15px;font:inherit;font-size:12px;font-weight:800;transition:.18s}
+.teacher-quick-nav button:hover{background:#e6f4f1;border-color:#9ccfc4;transform:translateY(-1px)}
+.teacher-quick-nav .teacher-nav-logout{margin-right:auto;background:#fff1ef;color:#a63a32;border-color:#f1d1cc}
+.teacher-section-focus{outline:3px solid #8bcfc1;outline-offset:3px;transition:outline .3s}
+#teacher .page-heading{align-items:center;flex-wrap:wrap}
+#teacher .page-heading>div{flex:1;min-width:230px}
+#teacher .page-heading #teacherSignOut{white-space:nowrap}
+#teacherProfilePanel form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}
+#teacherProfilePanel form label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:700;color:#526879}
+#teacherProfilePanel form input{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font:inherit;font-size:12px;background:#fff}
+#teacherProfilePanel form button{min-height:42px}
+.password-logout-btn{width:100%;margin-top:12px;color:#a63a32;border-color:#efd2ce;background:#fff8f7}
+@media(max-width:650px){.teacher-quick-nav{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:8px}.teacher-quick-nav button{padding:10px 7px;font-size:11px}.teacher-quick-nav .teacher-nav-logout{margin:0;grid-column:1/-1}#teacherProfilePanel form{grid-template-columns:1fr}}
