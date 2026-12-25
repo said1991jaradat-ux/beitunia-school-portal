@@ -104,23 +104,31 @@ async function submitPublicExam(auto){if(!activeExam||activeExam.submitting)retu
 function renderPublicResult(auto){const box=document.querySelector("#student .student-exams-panel"),r=publicResult;if(!box||!r)return;box.innerHTML='<div class="public-result-head"><span class="eyebrow">انتهى الامتحان</span><h2>نتيجتك</h2><div class="public-score">'+r.score+' <small>/ '+r.total+'</small></div><p>الإجابات الصحيحة: '+r.correct_count+' • الخاطئة أو غير المجابة: '+r.wrong_count+'</p>'+(auto?'<p>تم التسليم تلقائياً عند انتهاء الوقت.</p>':'')+'</div><h3>مراجعة الأسئلة</h3><div class="public-review-list">'+(r.review||[]).map((q,i)=>'<article class="public-review-item '+(q.is_correct?"correct":"wrong")+'"><strong>السؤال '+(i+1)+': '+qEscape(q.question_text)+'</strong><p>إجابتك: '+qEscape(q.your_answer||"لم تتم الإجابة")+'</p><p>الإجابة الصحيحة: <strong>'+qEscape(q.correct_answer)+'</strong></p><span>'+(q.is_correct?"إجابة صحيحة":"إجابة خاطئة")+'</span></article>').join("")+'</div><button class="primary-btn" onclick="publicResult=null;loadPublicExamSubjects()">العودة إلى المواد</button>';}
 
 async function loadPublicStaffResults(){
- const panel=document.querySelector("#teacher .public-staff-results");
- if(!panel)return;
- panel.hidden=false;panel.innerHTML="<h2>نتائج الطلبة</h2><p>جارٍ تحميل النتائج...</p>";
+ const panel=document.getElementById("publicStaffResults");
+ const content=document.getElementById("publicStaffResultsContent");
+ const button=document.getElementById("publicStaffResultsButton");
+ if(!panel||!content){toast("تعذر فتح لوحة النتائج. حدّث الصفحة وحاول مجدداً.");return;}
+ panel.hidden=false;
+ panel.scrollIntoView({behavior:"smooth",block:"start"});
+ content.innerHTML="<p>جارٍ الاتصال بقاعدة البيانات وتحميل النتائج...</p>";
+ if(button)button.disabled=true;
  try{
-  const {data,error}=await supabaseClient.rpc("public_exam_staff_results");if(error)throw error;
-  const rows=Array.isArray(data)?data:(typeof data==="string"?JSON.parse(data):[]);
-  const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-  panel.innerHTML='<h2>نتائج الطلبة</h2><p>إجمالي المحاولات المسلّمة: <strong>'+rows.length+'</strong></p>'+
-   (rows.length?'<div class="table-scroll"><table class="question-preview"><thead><tr><th>اسم الطالب</th><th>المادة</th><th>المعلم</th><th>العلامة</th><th>الصحيحة</th><th>الخاطئة</th><th>تاريخ التسليم</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.student_name)+'</td><td>'+esc(r.subject_name)+'</td><td>'+esc(r.teacher_name)+'</td><td>'+esc(r.score)+' / '+esc(r.total)+'</td><td>'+esc(r.correct_count)+'</td><td>'+esc(r.wrong_count)+'</td><td>'+esc(new Date(r.submitted_at).toLocaleString("ar-PS"))+'</td></tr>').join("")+'</tbody></table></div>':'<p class="upload-status">لا توجد نتائج امتحانات مسلّمة حتى الآن.</p>');
- }catch(e){panel.innerHTML='<h2>نتائج الطلبة</h2><p class="upload-status error">'+String(e.message||e).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</p>';}
+  if(!window.supabase||!supabaseClient)throw new Error("اتصال قاعدة البيانات غير جاهز. أعد تحميل الصفحة.");
+  const {data,error}=await supabaseClient.rpc("public_exam_staff_results");
+  if(error)throw error;
+  let rows=data;
+  if(typeof rows==="string")rows=JSON.parse(rows);
+  if(rows&& !Array.isArray(rows) && Array.isArray(rows.results))rows=rows.results;
+  if(!Array.isArray(rows))throw new Error("وصل رد غير متوقع من قاعدة البيانات: "+JSON.stringify(rows).slice(0,400));
+  const esc=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  content.innerHTML='<p>إجمالي النتائج المسلّمة: <strong>'+rows.length+'</strong></p>'+
+   (rows.length?'<div class="table-scroll"><table class="question-preview"><thead><tr><th>اسم الطالب</th><th>المادة</th><th>المعلم</th><th>العلامة</th><th>الصحيحة</th><th>الخاطئة</th><th>تاريخ التسليم</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.student_name)+'</td><td>'+esc(r.subject_name)+'</td><td>'+esc(r.teacher_name)+'</td><td>'+esc(r.score)+' / '+esc(r.total)+'</td><td>'+esc(r.correct_count)+'</td><td>'+esc(r.wrong_count)+'</td><td>'+esc(r.submitted_at?new Date(r.submitted_at).toLocaleString("ar-PS"):"—")+'</td></tr>').join("")+'</tbody></table></div>':'<p class="upload-status">لا توجد نتائج مسلّمة في الحساب الحالي.</p>');
+ }catch(e){
+  console.error("public_exam_staff_results:",e);
+  content.innerHTML='<p class="upload-status error"><strong>تعذر تحميل النتائج:</strong> '+String(e.message||e).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</p><p>تم فتح لوحة النتائج بنجاح، لكن خدمة قاعدة البيانات أعادت خطأ. احتفظ بنص هذه الرسالة لتحديد الإصلاح.</p>';
+ }finally{if(button)button.disabled=false;}
 }
-function installPublicStaffResults(){
- const heading=document.querySelector("#teacher .page-heading");
- if(!heading||heading.querySelector("[data-public-staff-results]"))return;
- const button=document.createElement("button");button.type="button";button.className="outline-btn";button.dataset.publicStaffResults="1";button.textContent="نتائج الطلبة";button.addEventListener("click",loadPublicStaffResults);heading.appendChild(button);
- const panel=document.createElement("section");panel.className="question-bank-panel public-staff-results";panel.hidden=true;panel.style.marginTop="22px";document.querySelector("#teacher")?.appendChild(panel);
-}
+function installPublicStaffResults(){}
 
 function initPublicExamPortal(){
  installPublicStaffResults();
