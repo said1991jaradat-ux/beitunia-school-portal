@@ -49,7 +49,7 @@ async function openPublicSubjectMaterials(subjectName){
  modal.querySelector("#publicSubjectMaterialsTitle").textContent=subjectName;
  const body=modal.querySelector("#publicSubjectMaterialsBody");body.innerHTML='<p class="upload-status">جارٍ تحميل المحتوى المنشور...</p>';modal.classList.add("open");
  try{
-  const {data,error}=await supabaseClient.from("materials").select("id,title,description,unit_name,lesson_name,content_text,external_url,material_type,file_path,created_at").eq("is_published",true).eq("subjects.name",subjectName).order("created_at",{ascending:false});
+  const {data,error}=await supabaseClient.from("materials").select("id,title,description,unit_name,lesson_name,content_text,external_url,material_type,file_path,created_at,subjects!inner(name)").eq("is_published",true).eq("subjects.name",subjectName).order("created_at",{ascending:false});
   if(error)throw error;
   if(!data?.length){body.innerHTML='<div class="bank-empty">لا توجد دروس أو ملفات منشورة لهذه المادة حالياً.</div>';return;}
   const grouped={};data.forEach(item=>{const unit=item.unit_name||"مواد إضافية";(grouped[unit]??=[]).push(item);});
