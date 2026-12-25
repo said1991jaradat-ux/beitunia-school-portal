@@ -241,7 +241,7 @@ async function sendPasswordReset(){
 function setQuestionAccess(message){
  const allowed=!!currentProfile&&["teacher","admin"].includes(currentProfile.role);
  let identity=document.getElementById("teacherSignedInAs");
- if(allowed){if(!identity){identity=document.createElement("div");identity.id="teacherSignedInAs";identity.className="teacher-signed-in-as";document.querySelector("#teacher .page-heading")?.prepend(identity);}identity.textContent="الحساب المسجّل حالياً: "+(currentProfile.full_name||"المعلم")+(currentUserEmail?" — "+currentUserEmail:"");}
+ if(allowed){if(!identity){identity=document.createElement("div");identity.id="teacherSignedInAs";identity.className="teacher-signed-in-as";identity.style.cssText="display:inline-flex;align-items:center;gap:8px;margin:10px 0;padding:10px 14px;border:1px solid rgba(20,140,130,.25);border-radius:12px;background:rgba(20,140,130,.08);font-weight:700;color:var(--text,#18333a)";document.querySelector("#teacher .page-heading")?.prepend(identity);}identity.textContent="الحساب المسجّل حالياً: "+(currentProfile.full_name||"المعلم")+(currentUserEmail?" — "+currentUserEmail:"");}
  else identity?.remove();
  ["question-upload-panel","question-bank-panel"].forEach(cls=>{const el=document.querySelector("#teacher ."+cls);if(el)el.style.display=allowed?"":"none";});
  if(currentProfile?.role==="admin"){renderAdminNewsPanel();renderAdminUsersPanel();}else{document.getElementById("adminNewsPanel")?.remove();document.getElementById("adminUsersPanel")?.remove();}
