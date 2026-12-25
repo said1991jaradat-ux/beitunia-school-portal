@@ -62,7 +62,7 @@ async function importQuestionRows(){
 function downloadQuestionTemplate(){
  if(!window.XLSX){toast("تعذر تحميل أداة إنشاء ملف Excel.");return;}
  const headers=["الوحدة / الدرس","نص السؤال","الخيار 1","الخيار 2","الخيار 3","الخيار 4","الإجابة الصحيحة"];
- const ws=XLSX.utils.aoa_to_sheet([headers,["الوحدة الأولى / الدرس الأول","اكتب نص السؤال هنا","الخيار الأول","الخيار الثاني","الخيار الثالث","الخيار الرابع","الخيار الأول"]]);
+ const ws=XLSX.utils.aoa_to_sheet([headers]);
  ws["!cols"]=[{wch:22},{wch:48},{wch:24},{wch:24},{wch:24},{wch:24},{wch:26}];
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"الأسئلة");XLSX.writeFile(wb,"نموذج_أسئلة_مدرسة_بيتونيا.xlsx");
 }
@@ -268,12 +268,12 @@ async function demoLogin(event){
   currentProfile=profile;closeLogin();if(profile.must_change_password){openPasswordChange(true);return;}await enterAuthenticatedPortal(profile);toast("تم تسجيل الدخول بنجاح.");
  }catch(err){toast(err.message||"تعذر تسجيل الدخول.");}finally{button.disabled=false;}
 }
-async function signOut(){try{await supabaseClient.auth.signOut();}catch(err){toast("تعذر تسجيل الخروج: "+(err.message||""));return;}currentProfile=null;remoteQuestionRows=[];window.location.replace(window.location.pathname+"?student=1&refresh=16");}
+async function signOut(){try{await supabaseClient.auth.signOut();}catch(err){toast("تعذر تسجيل الخروج: "+(err.message||""));return;}currentProfile=null;teacherSubjectIds=[];subjectIdByName={};remoteQuestionRows=[];window.location.replace(window.location.pathname+"?student=1&refresh=16");}
 async function restoreAuthSession(){
  if(!supabaseClient){setQuestionAccess("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");return;}
  supabaseClient.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){openPasswordChange(false);}if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();}});
  const {data:{session}}=await supabaseClient.auth.getSession();
- if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;try{if(profile.must_change_password){openPasswordChange(true);}else if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل.");}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
+ if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;try{if(profile.must_change_password){openPasswordChange(true);}else if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، المواد المسندة إليك: "+Object.keys(subjectIdByName).join("، "));renderManualQuestionPanel();renderExamBuilder();}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
  setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();
 }
 
