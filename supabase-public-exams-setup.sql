@@ -25,8 +25,7 @@ as $$
     'question_count', (select count(*) from public.questions q where q.subject_id=s.id and q.is_active=true and q.question_type='mcq')
   ) order by s.name), '[]'::jsonb)
   from public.subjects s
-  where s.is_published=true
-    and exists(select 1 from public.questions q where q.subject_id=s.id and q.is_active=true and q.question_type='mcq');
+  where exists(select 1 from public.questions q where q.subject_id=s.id and q.is_active=true and q.question_type='mcq');
 $$;
 
 create or replace function public.public_exam_start(p_subject_id uuid, p_question_count integer)
@@ -44,7 +43,7 @@ begin
     raise exception 'عدد الأسئلة غير صحيح.';
   end if;
   if not exists (
-    select 1 from public.subjects s where s.id=p_subject_id and s.is_published=true
+    select 1 from public.subjects s where s.id=p_subject_id
   ) then raise exception 'المادة غير متاحة حالياً.'; end if;
 
   select count(*) into v_total from public.questions
