@@ -107,25 +107,25 @@ function renderQuestionBank(){
  const query=(document.getElementById("bankSearch")?.value||"").trim().toLowerCase();const subject=document.getElementById("bankSubjectFilter")?.value||"";
  const visible=remoteQuestionRows.map((q,index)=>({...q,_index:index})).filter(q=>(currentProfile?.role==="admin"||teacherSubjectIds.includes(q.subject_id))&&(!subject||q.subject===subject)&&(!query||[q.question_text,q.unit_lesson,q.unit_name,q.lesson_name,q.subject].join(" ").toLowerCase().includes(query)));
  document.getElementById("bankSummary").textContent="عدد الأسئلة: "+remoteQuestionRows.length+" | المعروض: "+visible.length;
- body.innerHTML=visible.map(q=>'<tr><td>'+(q._index+1)+'</td><td>'+qEscape(q.subject)+'</td><td>'+qEscape(q.unit_lesson||"—")+'</td><td>'+qEscape(q.question_text)+'</td><td>'+qEscape(q.correct_answer)+'</td><td><div class="bank-actions">'+((currentProfile?.role==="admin"||q.created_by===currentProfile?.id)?'<button type="button" onclick="editBankQuestion('+q._index+')">تعديل</button><button type="button" class="delete-question" onclick="deleteBankQuestion('+q._index+')">حذف</button>':'<span class="tag">للقراءة فقط</span>')+'</div></td></tr>').join("");
+ body.innerHTML=visible.map(q=>'<tr><td>'+(q._index+1)+'</td><td>'+qEscape(q.subject)+'</td><td>'+qEscape(q.unit_lesson||"—")+'</td><td>'+qEscape(q.question_text)+'</td><td>'+qEscape(q.correct_answer)+'</td><td><div class="bank-actions">'+((currentProfile?.role==="admin"||(currentProfile?.role==="teacher"&&teacherSubjectIds.includes(q.subject_id)))?'<button type="button" onclick="editBankQuestion('+q._index+')">تعديل</button><button type="button" class="delete-question" onclick="deleteBankQuestion('+q._index+')">حذف</button>':'<span class="tag">للقراءة فقط</span>')+'</div></td></tr>').join("");
  document.getElementById("bankEmpty").hidden=visible.length>0;
 }
 function editBankQuestion(index){
- const q=remoteQuestionRows[index];if(!q)return;if(currentProfile?.role==="teacher"&&q.created_by!==currentProfile.id){toast("يمكنك تعديل الأسئلة التي أضفتها فقط.");return;}const o=q.options||{};
+ const q=remoteQuestionRows[index];if(!q)return;if(currentProfile?.role==="teacher"&&!teacherSubjectIds.includes(q.subject_id)){toast("هذه المادة غير مسندة إلى حسابك.");return;}const o=q.options||{};
  let modal=document.getElementById("bankEditModal");if(!modal){modal=document.createElement("div");modal.id="bankEditModal";modal.className="bank-edit-overlay";document.body.appendChild(modal);}
  modal.innerHTML='<div class="bank-edit-dialog" role="dialog" aria-modal="true"><div class="bank-edit-head"><div><span class="eyebrow">تعديل السؤال</span><h2>تعديل بيانات السؤال كاملة</h2><p>عدّل السؤال والخيارات والإجابة في نموذج واحد.</p></div><button type="button" class="bank-edit-close" onclick="closeBankEditor()">×</button></div><form onsubmit="saveBankQuestion(event,'+index+')"><label>الوحدة / الدرس<input id="editBankUnit" value="'+qEscape(q.unit_lesson||"")+'" required></label><label>نص السؤال<textarea id="editBankQuestion" rows="3" required>'+qEscape(q.question_text)+'</textarea></label><div class="bank-edit-options"><label>الخيار 1<input id="editBankA" value="'+qEscape(o.A||"")+'" required></label><label>الخيار 2<input id="editBankB" value="'+qEscape(o.B||"")+'" required></label><label>الخيار 3<input id="editBankC" value="'+qEscape(o.C||"")+'" required></label><label>الخيار 4<input id="editBankD" value="'+qEscape(o.D||"")+'" required></label></div><label>الإجابة الصحيحة<input id="editBankAnswer" value="'+qEscape(q.correct_answer||"")+'" required></label><div class="bank-edit-actions"><button type="button" class="bank-edit-cancel" onclick="closeBankEditor()">إلغاء</button><button type="submit" class="primary-btn">حفظ التعديلات</button></div></form></div>';
  modal.classList.add("open");
 }
 function closeBankEditor(){document.getElementById("bankEditModal")?.classList.remove("open");}
 async function saveBankQuestion(event,index){
- event.preventDefault();const q=remoteQuestionRows[index];if(!q)return;if(currentProfile?.role==="teacher"&&q.created_by!==currentProfile.id){toast("لا تملك صلاحية تعديل هذا السؤال.");return;}const get=id=>document.getElementById(id)?.value.trim()||"";
+ event.preventDefault();const q=remoteQuestionRows[index];if(!q)return;if(currentProfile?.role==="teacher"&&!teacherSubjectIds.includes(q.subject_id)){toast("هذه المادة غير مسندة إلى حسابك.");return;}const get=id=>document.getElementById(id)?.value.trim()||"";
  const question=get("editBankQuestion"),unit=get("editBankUnit"),options={A:get("editBankA"),B:get("editBankB"),C:get("editBankC"),D:get("editBankD")},answer=get("editBankAnswer");
  if(!question||!unit||Object.values(options).some(x=>!x)||!Object.values(options).some(x=>qNorm(x)===qNorm(answer))){toast("تحقق من تعبئة الحقول وأن الإجابة تطابق أحد الخيارات.");return;}
  const parts=unit.split("/").map(x=>x.trim());const {error}=await supabaseClient.from("questions").update({question_text:question,options,correct_answer:answer,unit_name:parts[0]||"",lesson_name:parts.slice(1).join(" / ")}).eq("id",q.id);
  if(error){toast("تعذر التحديث: "+error.message);return;}closeBankEditor();await loadRemoteQuestionBank();toast("تم تحديث السؤال المشترك.");
 }
 async function deleteBankQuestion(index){
- const q=remoteQuestionRows[index];if(!q)return;if(currentProfile?.role==="teacher"&&q.created_by!==currentProfile.id){toast("يمكنك حذف الأسئلة التي أضفتها فقط.");return;}if(!confirm("هل تريد حذف السؤال من بنك المدرسة المشترك؟"))return;
+ const q=remoteQuestionRows[index];if(!q)return;if(currentProfile?.role==="teacher"&&!teacherSubjectIds.includes(q.subject_id)){toast("هذه المادة غير مسندة إلى حسابك.");return;}if(!confirm("هل تريد حذف السؤال من بنك المدرسة المشترك؟"))return;
  const {error}=await supabaseClient.from("questions").delete().eq("id",q.id);if(error){toast("تعذر الحذف: "+error.message);return;}await loadRemoteQuestionBank();toast("تم حذف السؤال.");
 }
 
