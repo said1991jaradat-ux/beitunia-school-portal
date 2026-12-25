@@ -212,7 +212,7 @@ async function enterAuthenticatedPortal(profile){
 async function sendPasswordReset(){
  const email=document.querySelector('#loginModal input[autocomplete="username"]')?.value.trim().toLowerCase();
  if(!email){toast("أدخل بريدك الإلكتروني أولاً ثم اضغط استرجاع كلمة المرور.");return;}
- try{const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error)throw error;toast("إذا كان البريد مسجلاً، ستصلك رسالة لاسترجاع كلمة المرور.");}
+ try{const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:"https://said1991jaradat-ux.github.io/beitunia-school-portal/"});if(error)throw error;toast("إذا كان البريد مسجلاً، ستصلك رسالة لاسترجاع كلمة المرور.");}
  catch(err){toast("تعذر إرسال رسالة الاسترجاع: "+err.message);}
 }
 
