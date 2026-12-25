@@ -128,6 +128,15 @@ begin
 end;
 $$;
 
+-- تأكيد إتاحة مخطط public واستدعاء دوال الامتحانات للزائر دون تسجيل دخول
+grant usage on schema public to anon, authenticated;
+
+-- اجعل الدوال تعمل بصلاحيات مالكها لتجاوز سياسات RLS عند قراءة بنك الأسئلة
+-- (نفّذ هذا الملف من SQL Editor بحساب postgres في Supabase).
+alter function public.public_exam_subjects() owner to postgres;
+alter function public.public_exam_start(uuid, integer) owner to postgres;
+alter function public.public_exam_submit(uuid, jsonb) owner to postgres;
+
 revoke all on function public.public_exam_subjects() from public;
 revoke all on function public.public_exam_start(uuid,integer) from public;
 revoke all on function public.public_exam_submit(uuid,jsonb) from public;
