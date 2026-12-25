@@ -131,10 +131,57 @@ async function deleteSchoolNews(id){
  await Promise.all([loadAdminNews(),loadSchoolNews()]);
 }
 
+
+function renderAdminUsersPanel(){
+ if(currentProfile?.role!=="admin")return;
+ let panel=document.getElementById("adminUsersPanel");
+ if(!panel){panel=document.createElement("section");panel.id="adminUsersPanel";panel.className="question-upload-panel admin-users-panel";document.querySelector("#teacher .page-heading")?.after(panel);}
+ panel.innerHTML='<div class="upload-heading"><div><span class="eyebrow">إدارة حسابات المعلمين</span><h2>إنشاء حساب معلم جديد</h2><p>أنشئ حساباً بالبريد الإلكتروني وكلمة مرور مؤقتة. سيُطلب من المعلم تغييرها عند أول دخول.</p></div><span class="upload-icon">👤</span></div><form id="adminTeacherForm" onsubmit="createTeacherAccount(event)" class="admin-teacher-form"><label>اسم المعلم<input id="newTeacherName" required maxlength="120" autocomplete="name" placeholder="الاسم الكامل للمعلم"></label><label>البريد الإلكتروني المعتمد<input id="newTeacherEmail" type="email" required maxlength="254" autocomplete="email" placeholder="teacher@example.com"></label><label>كلمة المرور الافتراضية المؤقتة<input id="newTeacherPassword" type="text" required minlength="8" autocomplete="off" placeholder="8 أحرف على الأقل"></label><button class="primary-btn" type="submit">إنشاء حساب المعلم</button></form><div id="adminTeacherStatus" class="upload-status" aria-live="polite"></div><p class="local-warning">يمكن للمعلم لاحقاً استرجاع كلمة المرور عبر رسالة إلى بريده الإلكتروني المعتمد.</p>';
+}
+async function createTeacherAccount(event){
+ event.preventDefault();
+ if(currentProfile?.role!=="admin"){toast("إنشاء الحسابات متاح للمدير فقط.");return;}
+ const name=document.getElementById("newTeacherName").value.trim(),email=document.getElementById("newTeacherEmail").value.trim().toLowerCase(),password=document.getElementById("newTeacherPassword").value,status=document.getElementById("adminTeacherStatus"),button=event.currentTarget.querySelector('button[type="submit"]');
+ if(password.length<8){status.textContent="كلمة المرور المؤقتة يجب أن تتكون من 8 أحرف على الأقل.";return;}
+ button.disabled=true;status.textContent="جارٍ إنشاء الحساب...";
+ try{
+  const {data,error}=await supabaseClient.functions.invoke("create-teacher-user",{body:{email,password,full_name:name}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  status.textContent="تم إنشاء حساب المعلم بنجاح. البريد: "+email+" — يجب تغيير كلمة المرور عند أول دخول.";
+  document.getElementById("adminTeacherForm").reset();toast("تم إنشاء حساب المعلم.");
+ }catch(err){status.textContent="تعذر إنشاء الحساب: "+(err.message||"خطأ غير معروف");}
+ finally{button.disabled=false;}
+}
+function openPasswordChange(required=false){
+ let modal=document.getElementById("passwordChangeModal");
+ if(!modal){modal=document.createElement("div");modal.id="passwordChangeModal";modal.className="modal-backdrop password-change-backdrop";modal.innerHTML='<div class="modal"><div class="modal-symbol">🔐</div><span class="eyebrow">حماية الحساب</span><h2>تغيير كلمة المرور</h2><p id="passwordChangeDescription"></p><form id="passwordChangeForm" onsubmit="saveNewPassword(event)"><label>كلمة المرور الجديدة<input id="newAccountPassword" type="password" minlength="8" autocomplete="new-password" required></label><label>تأكيد كلمة المرور<input id="confirmAccountPassword" type="password" minlength="8" autocomplete="new-password" required></label><button class="primary-btn full" type="submit">حفظ كلمة المرور</button></form></div>';document.body.appendChild(modal);}
+ modal.dataset.required=required?"true":"false";document.getElementById("passwordChangeDescription").textContent=required?"لأمان حسابك، يجب تعيين كلمة مرور جديدة قبل متابعة استخدام المنصة.":"أدخل كلمة مرور جديدة لإكمال استعادة حسابك.";modal.classList.add("open");
+}
+async function saveNewPassword(event){
+ event.preventDefault();const p=document.getElementById("newAccountPassword").value,cp=document.getElementById("confirmAccountPassword").value,button=event.currentTarget.querySelector("button");
+ if(p.length<8){toast("كلمة المرور يجب أن تكون 8 أحرف على الأقل.");return;}if(p!==cp){toast("كلمتا المرور غير متطابقتين.");return;}
+ button.disabled=true;
+ try{const {error}=await supabaseClient.auth.updateUser({password:p});if(error)throw error;
+  if(currentProfile?.id){const {error:pe}=await supabaseClient.from("profiles").update({must_change_password:false}).eq("id",currentProfile.id);if(pe)throw pe;currentProfile.must_change_password=false;}
+  document.getElementById("passwordChangeModal").classList.remove("open");document.getElementById("passwordChangeForm").reset();toast("تم تحديث كلمة المرور بنجاح.");
+  if(currentProfile)await enterAuthenticatedPortal(currentProfile);else window.location.replace(window.location.pathname);
+ }catch(err){toast("تعذر تحديث كلمة المرور: "+err.message);}finally{button.disabled=false;}
+}
+async function enterAuthenticatedPortal(profile){
+ if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}
+ else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل بقاعدة البيانات المشتركة.");showView("teacher");}
+}
+async function sendPasswordReset(){
+ const email=document.querySelector('#loginModal input[autocomplete="username"]')?.value.trim().toLowerCase();
+ if(!email){toast("أدخل بريدك الإلكتروني أولاً ثم اضغط استرجاع كلمة المرور.");return;}
+ try{const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:window.location.origin+window.location.pathname});if(error)throw error;toast("إذا كان البريد مسجلاً، ستصلك رسالة لاسترجاع كلمة المرور.");}
+ catch(err){toast("تعذر إرسال رسالة الاسترجاع: "+err.message);}
+}
+
 function setQuestionAccess(message){
  const allowed=!!currentProfile&&["teacher","admin"].includes(currentProfile.role);
  ["question-upload-panel","question-bank-panel"].forEach(cls=>{const el=document.querySelector("#teacher ."+cls);if(el)el.style.display=allowed?"":"none";});
- if(currentProfile?.role==="admin")renderAdminNewsPanel();else document.getElementById("adminNewsPanel")?.remove();
+ if(currentProfile?.role==="admin"){renderAdminNewsPanel();renderAdminUsersPanel();}else{document.getElementById("adminNewsPanel")?.remove();document.getElementById("adminUsersPanel")?.remove();}
  const features=document.querySelector(".teacher-features");if(features)features.style.display=allowed?"":"none";
  const p=document.querySelector("#teacher .page-heading p");if(p)p.textContent=message||(allowed?"تم تسجيل الدخول إلى بنك الأسئلة المشترك.":"يلزم تسجيل الدخول بحساب معلم أو مدير للوصول إلى بنك الأسئلة.");
  let action=document.getElementById("teacherLoginAction");
@@ -154,20 +201,18 @@ async function demoLogin(event){
  if(!email||!password){toast("أدخل البريد الإلكتروني وكلمة المرور.");return;}button.disabled=true;
  try{
   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;
-  const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("id,full_name,role,branch").eq("id",data.user.id).single();if(profileError)throw new Error("تم تسجيل الدخول لكن تعذر العثور على ملف الصلاحيات في profiles.");
+  const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",data.user.id).single();if(profileError)throw new Error("تم تسجيل الدخول لكن تعذر العثور على ملف الصلاحيات في profiles.");
   if(loginRole==="teacher"&&!["teacher","admin"].includes(profile.role))throw new Error("هذا الحساب غير مخوّل بدخول بوابة المعلم.");
   if(loginRole==="student"&&profile.role!=="student")throw new Error("استخدم بوابة المعلم لهذا الحساب.");
-  currentProfile=profile;closeLogin();
-  if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();else toast("تعذر تحميل بوابة الامتحانات العامة. حدّث الصفحة.");toast("مرحباً "+profile.full_name);}
-  else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل بقاعدة البيانات المشتركة.");showView("teacher");toast("تم تسجيل الدخول بنجاح.");}
+  currentProfile=profile;closeLogin();if(profile.must_change_password){openPasswordChange(true);return;}await enterAuthenticatedPortal(profile);toast("تم تسجيل الدخول بنجاح.");
  }catch(err){toast(err.message||"تعذر تسجيل الدخول.");}finally{button.disabled=false;}
 }
 async function signOut(){try{await supabaseClient.auth.signOut();}catch(err){toast("تعذر تسجيل الخروج: "+(err.message||""));return;}currentProfile=null;remoteQuestionRows=[];window.location.replace(window.location.pathname+"?student=1&refresh=16");}
 async function restoreAuthSession(){
  if(!supabaseClient){setQuestionAccess("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");return;}
  const {data:{session}}=await supabaseClient.auth.getSession();
- if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;try{if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل.");}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
- supabaseClient.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();}});
+ if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;try{if(profile.must_change_password){openPasswordChange(true);}else if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل.");}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
+ supabaseClient.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){openPasswordChange(false);}if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();}});
  setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();
 }
 
