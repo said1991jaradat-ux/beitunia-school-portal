@@ -14,6 +14,7 @@ const SUPABASE_PUBLISHABLE_KEY="sb_publishable_kwOS3JAUKWEXGkc2_SUzPQ_uPs8hgJm";
 const supabaseClient=window.supabase?.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let currentProfile=null;
 let currentUserEmail="";
+let publicTeacherNamesBySubject={};
 let remoteQuestionRows=[];
 let subjectIdByName={};
 let teacherSubjectIds=[];
@@ -22,7 +23,24 @@ let loginRole="student";
 
 function showView(id){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));document.getElementById(id)?.classList.add("active");window.scrollTo({top:0,behavior:"smooth"});}
 function toast(msg){const el=document.getElementById("toast");if(!el)return;el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),3500);}
-function renderMaterials(list=materials){const grid=document.getElementById("materialGrid");if(!grid)return;grid.innerHTML=list.map(m=>`<article class="material-card"><div class="subject-icon">${m.icon}</div><h3>${m.name}</h3><p>${m.desc}</p>${m.teacher?`<p class="subject-teacher">المعلم: <strong>${m.teacher}</strong></p>`:""}<span class="tag">الفرع ${m.branch}</span><div style="margin-top:15px"><button type="button" onclick="toast('سيتم إضافة ملفات المادة بعد تجهيز محتواها')">عرض الملفات التعليمية</button></div></article>`).join("");}
+function renderMaterials(list=materials){
+ const grid=document.getElementById("materialGrid");if(!grid)return;
+ grid.innerHTML=list.map(m=>{
+  const names=publicTeacherNamesBySubject[m.name]||(m.teacher?[m.teacher]:[]);
+  return `<article class="material-card"><div class="subject-icon">${m.icon}</div><h3>${m.name}</h3><p>${m.desc}</p>${names.length?`<p class="subject-teacher">المعلم${names.length>1?"ون":""}: <strong>${names.map(qEscape).join("، ")}</strong></p>`:""}<span class="tag">الفرع ${m.branch}</span><div style="margin-top:15px"><button type="button" onclick="toast('سيتم إضافة ملفات المادة بعد تجهيز محتواها')">عرض الملفات التعليمية</button></div></article>`;
+ }).join("");
+}
+async function loadPublicTeacherNames(){
+ if(!supabaseClient)return;
+ try{
+  const {data,error}=await supabaseClient.rpc("public_subject_teacher_names");
+  if(error)throw error;
+  publicTeacherNamesBySubject={};
+  (data||[]).forEach(row=>{publicTeacherNamesBySubject[row.subject_name]=row.teacher_names||[];});
+  const q=(document.getElementById("materialSearch")?.value||"").trim(),branch=document.getElementById("branchFilter")?.value||"all";
+  renderMaterials(materials.filter(m=>(m.name.includes(q)||m.desc.includes(q))&&(branch==="all"||m.branch===branch)));
+ }catch(err){console.warn("تعذر تحميل أسماء المعلمين:",err.message);}
+}
 function filterMaterials(){const q=(document.getElementById("materialSearch")?.value||"").trim();const b=document.getElementById("branchFilter")?.value||"all";renderMaterials(materials.filter(m=>(m.name.includes(q)||m.desc.includes(q))&&(b==="all"||m.branch===b)));}
 function openLogin(role){loginRole=role;document.getElementById("loginEyebrow").textContent=role==="teacher"?"بوابة المعلم":"بوابة الطالب";document.getElementById("loginTitle").textContent=role==="teacher"?"تسجيل دخول المعلم":"تسجيل دخول الطالب";document.getElementById("loginDescription").textContent=role==="teacher"?"أدخل البريد الإلكتروني وكلمة المرور لحساب المعلم أو المدير.":"أدخل بيانات حساب الطالب المدرسي لعرض الامتحانات المتاحة.";document.getElementById("loginSymbol").textContent=role==="teacher"?"✎":"🎓";document.getElementById("loginModal").classList.add("open");}
 function closeLogin(){document.getElementById("loginModal")?.classList.remove("open");}
@@ -181,7 +199,7 @@ async function createTeacherAccount(event){
   const {data,error}=await supabaseClient.functions.invoke("rapid-api",{body:{email,password,full_name:name,subject_ids}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
   status.textContent="تم إنشاء حساب المعلم وإسناد "+subject_ids.length+" مادة بنجاح. البريد: "+email+" — يجب تغيير كلمة المرور عند أول دخول.";
-  document.getElementById("adminTeacherForm").reset();await loadAdminTeacherAssignments();toast("تم إنشاء حساب المعلم وإسناد مواده.");
+  document.getElementById("adminTeacherForm").reset();await loadAdminTeacherAssignments();await loadPublicTeacherNames();toast("تم إنشاء حساب المعلم وإسناد مواده.");
  }catch(err){status.textContent="تعذر إنشاء الحساب: "+(err.message||"خطأ غير معروف");}
  finally{button.disabled=false;}
 }
@@ -209,7 +227,7 @@ async function saveTeacherAssignments(event,teacherId){
  try{
   const {data,error}=await supabaseClient.functions.invoke("rapid-api",{body:{action:"assign_subjects",teacher_id:teacherId,subject_ids}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
-  toast("تم تحديث مواد المعلم بنجاح.");await loadAdminTeacherAssignments();
+  toast("تم تحديث مواد المعلم بنجاح.");await loadAdminTeacherAssignments();await loadPublicTeacherNames();
  }catch(err){toast("تعذر حفظ المواد: "+(err.message||"خطأ غير معروف"));}
  finally{button.disabled=false;}
 }
@@ -362,6 +380,7 @@ async function submitStudentExam(event,automatic=false){
 }
 
 renderMaterials();
+loadPublicTeacherNames();
 loadSchoolNews();
 setInterval(loadSchoolNews,60000);
 restoreAuthSession();
