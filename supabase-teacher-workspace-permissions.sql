@@ -25,6 +25,9 @@ create policy "teachers read own subject assignments"
 alter table public.questions enable row level security;
 drop policy if exists "teachers manage questions" on public.questions;
 drop policy if exists "teachers read assigned questions" on public.questions;
+drop policy if exists "teachers insert own questions in assigned subjects" on public.questions;
+drop policy if exists "teachers update own questions in assigned subjects" on public.questions;
+drop policy if exists "teachers delete own questions in assigned subjects" on public.questions;
 drop policy if exists "teachers insert assigned questions" on public.questions;
 drop policy if exists "teachers update assigned questions" on public.questions;
 drop policy if exists "teachers delete assigned questions" on public.questions;
