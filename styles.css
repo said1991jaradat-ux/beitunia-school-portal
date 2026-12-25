@@ -179,3 +179,18 @@ main{max-width:1640px}
 #teacherProfilePanel form button{min-height:42px}
 .password-logout-btn{width:100%;margin-top:12px;color:#a63a32;border-color:#efd2ce;background:#fff8f7}
 @media(max-width:650px){.teacher-quick-nav{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:8px}.teacher-quick-nav button{padding:10px 7px;font-size:11px}.teacher-quick-nav .teacher-nav-logout{margin:0;grid-column:1/-1}#teacherProfilePanel form{grid-template-columns:1fr}}
+
+
+/* Compact teacher directory with expandable profiles */
+.teacher-assignments-manager{margin-top:22px}
+.teacher-assignments-manager>h3{margin-bottom:14px}
+.teacher-assignment-details{border:1px solid #dce6ec;border-radius:13px;background:#fff;margin:9px 0;overflow:hidden}
+.teacher-assignment-details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:15px 18px;min-height:54px;color:#173f58;font-weight:800}
+.teacher-assignment-details>summary::-webkit-details-marker{display:none}
+.teacher-assignment-details>summary:before{content:"＋";display:grid;place-items:center;width:25px;height:25px;border-radius:8px;background:#edf5f7;color:#17647a;font-size:17px}
+.teacher-assignment-details[open]>summary:before{content:"−"}
+.teacher-summary-name{font-size:15px}
+.teacher-summary-hint{margin-right:auto;color:#7a8b98;font-size:11px;font-weight:500}
+.teacher-assignment-details[open]>summary{background:#f4f8fa;border-bottom:1px solid #e1e9ed}
+.teacher-assignment-details .teacher-assignment-row{margin:0;padding:18px;border:0;border-radius:0;background:#fbfdfe}
+@media(max-width:600px){.teacher-assignment-details>summary{padding:13px}.teacher-assignment-details .teacher-assignment-row{padding:13px}.teacher-summary-hint{font-size:10px}}
