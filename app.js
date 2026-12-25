@@ -84,9 +84,56 @@ async function deleteBankQuestion(index){
  const q=remoteQuestionRows[index];if(!q||!confirm("هل تريد حذف السؤال من بنك المدرسة المشترك؟"))return;
  const {error}=await supabaseClient.from("questions").delete().eq("id",q.id);if(error){toast("تعذر الحذف: "+error.message);return;}await loadRemoteQuestionBank();toast("تم حذف السؤال.");
 }
+
+let schoolNewsRows=[];
+async function loadSchoolNews(){
+ const track=document.getElementById("schoolNewsTrack");if(!track||!supabaseClient)return;
+ const {data,error}=await supabaseClient.from("school_news").select("id,title,created_at").eq("is_active",true).order("created_at",{ascending:false}).limit(30);
+ if(error){track.innerHTML="<span>مرحباً بكم في منصة مدرسة ذكور بيتونيا الثانوية</span>";return;}
+ schoolNewsRows=data||[];
+ track.innerHTML=schoolNewsRows.length?schoolNewsRows.map(n=>'<span class="news-ticker-item">'+qEscape(n.title)+'</span>').join('<span class="news-ticker-separator">✦</span>'):'<span>لا توجد أخبار جديدة حالياً</span>';
+}
+function renderAdminNewsPanel(){
+ if(currentProfile?.role!=="admin")return;
+ let panel=document.getElementById("adminNewsPanel");
+ if(!panel){panel=document.createElement("section");panel.id="adminNewsPanel";panel.className="question-upload-panel admin-news-panel";document.querySelector("#teacher .page-heading")?.after(panel);}
+ panel.innerHTML='<div class="upload-heading"><div><span class="eyebrow">إدارة أخبار المدرسة</span><h2>إضافة خبر جديد</h2><p>الأخبار المنشورة تظهر مباشرة في الشريط المتحرك على الموقع.</p></div><span class="upload-icon">📢</span></div><form id="adminNewsForm" onsubmit="saveSchoolNews(event)"><label>نص الخبر<input id="adminNewsTitle" maxlength="240" required placeholder="اكتب الخبر الذي سيظهر للطلبة والزوار"></label><label class="news-active-option"><input id="adminNewsActive" type="checkbox" checked> نشر الخبر مباشرة</label><button class="primary-btn" type="submit">إضافة الخبر إلى الشريط</button></form><div id="adminNewsStatus" class="upload-status" aria-live="polite"></div><h3>الأخبار المضافة</h3><div id="adminNewsList" class="admin-news-list">جارٍ تحميل الأخبار...</div>';
+ loadAdminNews();
+}
+async function loadAdminNews(){
+ if(currentProfile?.role!=="admin")return;
+ const box=document.getElementById("adminNewsList");if(!box)return;
+ const {data,error}=await supabaseClient.from("school_news").select("id,title,is_active,created_at").order("created_at",{ascending:false}).limit(100);
+ if(error){box.textContent="تعذر تحميل الأخبار: "+error.message;return;}
+ box.innerHTML=(data||[]).length?data.map(n=>'<div class="admin-news-row"><span>'+qEscape(n.title)+'</span><small>'+(n.is_active?"منشور":"موقوف")+'</small><button type="button" class="outline-btn" onclick="toggleSchoolNews(\''+n.id+'\','+(!n.is_active)+')">'+(n.is_active?"إيقاف":"نشر")+'</button><button type="button" class="delete-question" onclick="deleteSchoolNews(\''+n.id+'\')">حذف</button></div>').join(""):"لا توجد أخبار مضافة.";
+}
+async function saveSchoolNews(event){
+ event.preventDefault();if(currentProfile?.role!=="admin")return;
+ const title=document.getElementById("adminNewsTitle").value.trim(),is_active=document.getElementById("adminNewsActive").checked,status=document.getElementById("adminNewsStatus");
+ if(!title)return;
+ status.textContent="جارٍ حفظ الخبر...";
+ const {error}=await supabaseClient.from("school_news").insert({title,is_active,created_by:currentProfile.id});
+ if(error){status.textContent="تعذر حفظ الخبر: "+error.message;return;}
+ document.getElementById("adminNewsTitle").value="";status.textContent="تمت إضافة الخبر.";
+ await Promise.all([loadAdminNews(),loadSchoolNews()]);
+}
+async function toggleSchoolNews(id,value){
+ if(currentProfile?.role!=="admin")return;
+ const {error}=await supabaseClient.from("school_news").update({is_active:value}).eq("id",id);
+ if(error){toast("تعذر تحديث الخبر: "+error.message);return;}
+ await Promise.all([loadAdminNews(),loadSchoolNews()]);
+}
+async function deleteSchoolNews(id){
+ if(currentProfile?.role!=="admin"||!confirm("هل تريد حذف هذا الخبر نهائياً؟"))return;
+ const {error}=await supabaseClient.from("school_news").delete().eq("id",id);
+ if(error){toast("تعذر حذف الخبر: "+error.message);return;}
+ await Promise.all([loadAdminNews(),loadSchoolNews()]);
+}
+
 function setQuestionAccess(message){
  const allowed=!!currentProfile&&["teacher","admin"].includes(currentProfile.role);
  ["question-upload-panel","question-bank-panel"].forEach(cls=>{const el=document.querySelector("#teacher ."+cls);if(el)el.style.display=allowed?"":"none";});
+ if(currentProfile?.role==="admin")renderAdminNewsPanel();else document.getElementById("adminNewsPanel")?.remove();
  const features=document.querySelector(".teacher-features");if(features)features.style.display=allowed?"":"none";
  const p=document.querySelector("#teacher .page-heading p");if(p)p.textContent=message||(allowed?"تم تسجيل الدخول إلى بنك الأسئلة المشترك.":"يلزم تسجيل الدخول بحساب معلم أو مدير للوصول إلى بنك الأسئلة.");
  let action=document.getElementById("teacherLoginAction");
@@ -204,4 +251,6 @@ async function submitStudentExam(event,automatic=false){
 }
 
 renderMaterials();
+loadSchoolNews();
+setInterval(loadSchoolNews,60000);
 restoreAuthSession();
