@@ -128,6 +128,25 @@ async function loadPublicStaffResults(){
   content.innerHTML='<p class="upload-status error"><strong>تعذر تحميل النتائج:</strong> '+String(e.message||e).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</p><p>تم فتح لوحة النتائج بنجاح، لكن خدمة قاعدة البيانات أعادت خطأ. احتفظ بنص هذه الرسالة لتحديد الإصلاح.</p>';
  }finally{if(button)button.disabled=false;}
 }
+
+async function deletePublicExamResult(attemptId){
+ if(!attemptId)return;
+ if(!confirm("هل أنت متأكد من حذف نتيجة هذا الطالب نهائياً؟ لا يمكن التراجع عن الحذف."))return;
+ const content=document.getElementById("publicStaffResultsContent");
+ if(content)content.insertAdjacentHTML("afterbegin","<p>جارٍ حذف النتيجة...</p>");
+ try{
+  const {data,error}=await supabaseClient.rpc("public_exam_delete_result",{p_attempt_id:attemptId});
+  if(error)throw error;
+  if(data!==true && data!=="true")throw new Error("لم تؤكد قاعدة البيانات حذف النتيجة.");
+  await loadPublicStaffResults();
+  toast("تم حذف النتيجة.");
+ }catch(e){
+  console.error("public_exam_delete_result:",e);
+  if(content)content.insertAdjacentHTML("afterbegin",'<p class="upload-status error">تعذر حذف النتيجة: '+String(e.message||e).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</p>');
+ }
+}
+window.deletePublicExamResult=deletePublicExamResult;
+
 function installPublicStaffResults(){}
 
 function initPublicExamPortal(){
