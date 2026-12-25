@@ -40,6 +40,29 @@ Deno.serve(async (req) => {
       return json({ success: true, teacher_id: teacherId, subject_ids: subjectIds });
     }
 
+    if (body.action === "update_teacher") {
+      const teacherId = String(body.teacher_id ?? "");
+      const email = String(body.email ?? "").trim().toLowerCase();
+      const full_name = String(body.full_name ?? "").trim();
+      const password = String(body.password ?? "");
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return json({ error: "البريد الإلكتروني غير صالح." }, 400);
+      if (!full_name || full_name.length > 120) return json({ error: "أدخل اسم المعلم بشكل صحيح." }, 400);
+      if (password && password.length < 8) return json({ error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل." }, 400);
+      const { data: teacher, error: teacherError } = await adminClient.from("profiles").select("id,role").eq("id", teacherId).single();
+      if (teacherError || teacher?.role !== "teacher") return json({ error: "حساب المعلم غير موجود." }, 404);
+      const attributes: Record<string, unknown> = { email, email_confirm: true, user_metadata: { full_name, role: "teacher" } };
+      if (password) attributes.password = password;
+      const { error: authUpdateError } = await adminClient.auth.admin.updateUserById(teacherId, attributes);
+      if (authUpdateError) return json({ error: "تعذر تحديث بيانات الدخول: " + authUpdateError.message }, 400);
+      const { error: profileUpdateError } = await adminClient.from("profiles").update({ email, full_name, ...(password ? { must_change_password: true } : {}) }).eq("id", teacherId);
+      if (profileUpdateError) return json({ error: "تم تحديث بيانات الدخول لكن تعذر تحديث الملف: " + profileUpdateError.message }, 500);
+      const { error: deleteError } = await adminClient.from("teacher_subjects").delete().eq("teacher_id", teacherId);
+      if (deleteError) return json({ error: "تم تحديث البيانات لكن تعذر تعديل المواد: " + deleteError.message }, 500);
+      const { error: insertError } = await adminClient.from("teacher_subjects").insert(subjectIds.map((subject_id: string) => ({ teacher_id: teacherId, subject_id })));
+      if (insertError) return json({ error: "تم تحديث البيانات لكن تعذر حفظ المواد: " + insertError.message }, 500);
+      return json({ success: true, teacher_id: teacherId, email, subject_ids: subjectIds, password_changed: !!password });
+    }
+
     const email = String(body.email ?? "").trim().toLowerCase();
     const password = String(body.password ?? "");
     const full_name = String(body.full_name ?? "").trim();
