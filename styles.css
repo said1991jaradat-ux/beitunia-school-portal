@@ -90,7 +90,7 @@ main{max-width:1640px}
   padding:38px 55px;
   background-image:
     linear-gradient(90deg,rgba(8,35,57,.91) 0%,rgba(13,55,82,.84) 52%,rgba(13,55,82,.76) 100%),
-    url("912377732_1647800600719531_8592865419114116436_n.jpg");
+    url("912377732_1647800600719531_8592865414830133820_n.jpg");
   background-size:cover;
   background-position:center 43%;
   background-repeat:no-repeat;
@@ -116,3 +116,14 @@ main{max-width:1640px}
 @media(max-width:800px){
   .hero{min-height:0;padding:30px 22px}
 }
+
+/* School news ticker */
+.news-ticker{display:flex;align-items:center;gap:14px;min-height:48px;padding:7px max(20px,calc((100% - 1180px)/2));background:#123b5d;color:#fff;overflow:hidden}
+.news-ticker-label{flex:0 0 auto;background:#e5a72b;color:#17344c;border-radius:6px;padding:5px 12px;font-weight:800;font-size:13px}
+.news-ticker-window{direction:ltr;overflow:hidden;flex:1;min-width:0}
+.news-ticker-track{display:flex;align-items:center;gap:34px;width:max-content;white-space:nowrap;animation:school-news-scroll 16s linear infinite}
+.news-ticker-track:hover{animation-play-state:paused}
+.news-ticker-item{direction:rtl;font-weight:700}
+.news-ticker-separator{color:#f0bd4d}
+@keyframes school-news-scroll{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+@media(max-width:600px){.news-ticker{gap:8px;padding:7px 12px}.news-ticker-label{font-size:11px;padding:5px 8px}.news-ticker-track{animation-duration:14s}}
