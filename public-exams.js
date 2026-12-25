@@ -15,16 +15,33 @@ function randomizePublicExam(data){
  return {...data,questions:questions.map(q=>({...q,_shuffledOptions:shufflePublicArray(getPublicOptionValues(q.options))}))};
 }
 function openLogin(role){if(role==="student"){window.showView("student");loadPublicExamSubjects();return;}loginRole=role;document.getElementById("loginEyebrow").textContent="بوابة المعلم";document.getElementById("loginTitle").textContent="تسجيل دخول المعلم";document.getElementById("loginDescription").textContent="أدخل البريد الإلكتروني وكلمة المرور لحساب المعلم أو المدير.";document.getElementById("loginSymbol").textContent="✎";document.getElementById("loginModal").classList.add("open");}
+function getStudentKey(){
+ let key=localStorage.getItem("beitunia_student_key");
+ if(!key){key=crypto.randomUUID?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2)+"-"+Math.random().toString(36).slice(2);localStorage.setItem("beitunia_student_key",key);}
+ return key;
+}
+function getStudentName(){return localStorage.getItem("beitunia_student_name")||"";}
 function renderPublicSubjectCards(message=""){
  const box=document.querySelector("#student .student-exams-panel");if(!box)return;
  const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const list=Array.isArray(publicSubjects)?publicSubjects:[];
  box.innerHTML="<h2>المواد المتاحة للامتحان</h2>"+(message?'<p class="upload-status">'+esc(message)+'</p>':"")+
+ '<div class="public-student-history-tools"><button type="button" class="outline-btn" data-history>عرض سجل نتائجي</button></div>'+
  (list.length?'<div class="public-subject-grid">'+list.map(s=>{
-  const id=s.id,name=s.name,count=Number(s.question_count);
-  return '<article class="public-subject-card"><h3>'+esc(name)+'</h3><p>الأسئلة المتاحة في البنك: <strong>'+count+'</strong></p><label>عدد الأسئلة التي تريدها<input type="number" id="public-count-'+esc(id)+'" min="1" max="'+count+'" value="'+Math.min(10,count)+'"></label><button class="primary-btn" type="button" data-subject="'+esc(id)+'">ابدأ الامتحان</button></article>';
+  const id=s.id,name=s.name,count=Number(s.question_count),teacher=s.teacher||"لم يُحدد اسم المعلم بعد";
+  return '<article class="public-subject-card"><h3>'+esc(name)+'</h3><p>المعلم: <strong>'+esc(teacher)+'</strong></p><p>الأسئلة المتاحة في البنك: <strong>'+count+'</strong></p><label>عدد الأسئلة التي تريدها<input type="number" id="public-count-'+esc(id)+'" min="1" max="'+count+'" value="'+Math.min(10,count)+'"></label><button class="primary-btn" type="button" data-subject="'+esc(id)+'">متابعة</button></article>';
  }).join("")+'</div>':(message?'':'<p class="upload-status">لا توجد مواد لديها أسئلة امتحانات نشطة حالياً.</p>'));
- box.querySelectorAll("[data-subject]").forEach(btn=>btn.addEventListener("click",()=>startPublicExam(btn.dataset.subject)));
+ box.querySelectorAll("[data-subject]").forEach(btn=>btn.addEventListener("click",()=>showStudentExamStart(btn.dataset.subject)));
+ box.querySelector("[data-history]")?.addEventListener("click",loadPublicStudentHistory);
+}
+function showStudentExamStart(subjectId){
+ const s=publicSubjects.find(x=>x.id===subjectId);if(!s)return;
+ const box=document.querySelector("#student .student-exams-panel"),count=document.getElementById("public-count-"+subjectId);
+ const n=Number(count?.value);if(!Number.isInteger(n)||n<1||n>Number(s.question_count)){toast("اختر عدداً صحيحاً ضمن الأسئلة المتاحة.");return;}
+ const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ box.innerHTML='<div class="public-exam-start-card"><span class="eyebrow">بيانات الطالب قبل البدء</span><h2>'+esc(s.name)+'</h2><p>المعلم: <strong>'+esc(s.teacher||"لم يُحدد اسم المعلم بعد")+'</strong></p><p>عدد الأسئلة: <strong>'+n+'</strong></p><label for="publicStudentName">اسم الطالب كاملاً</label><input id="publicStudentName" type="text" maxlength="100" autocomplete="name" placeholder="اكتب اسمك كما هو في سجلات المدرسة" value="'+esc(getStudentName())+'"><div class="public-exam-actions"><button class="outline-btn" type="button" id="publicBackSubjects">رجوع</button><button class="primary-btn" type="button" id="publicConfirmStart">ابدأ الامتحان</button></div></div>';
+ box.querySelector("#publicBackSubjects").onclick=()=>renderPublicSubjectCards();
+ box.querySelector("#publicConfirmStart").onclick=()=>{const name=box.querySelector("#publicStudentName").value.trim();if(name.length<3){toast("يرجى كتابة اسم الطالب كاملاً.");return;}localStorage.setItem("beitunia_student_name",name);startPublicExam(subjectId,n,name);};
 }
 async function loadPublicExamSubjects(){
  publicSubjects=[];
@@ -34,7 +51,8 @@ async function loadPublicExamSubjects(){
   const {data,error}=await supabaseClient.rpc("public_exam_subjects");if(error)throw error;
   const raw=Array.isArray(data)?data:(typeof data==="string"?JSON.parse(data):data&&Array.isArray(data.subjects)?data.subjects:null);
   if(!Array.isArray(raw))throw new Error("تعذر قراءة قائمة المواد من قاعدة البيانات.");
-  publicSubjects=raw.map(s=>({id:s.id||s.subject_id||s.subject_uuid,name:s.name||s.subject_name||s.title,question_count:Number(s.question_count??s.available_questions??s.questions_count??0)})).filter(s=>s.id&&s.name&&Number.isFinite(s.question_count)&&s.question_count>0);
+  const teacherMap={"اللغة العربية":"عبد الرحمن انجاص","اللغة الإنجليزية":"تيسير ابو العجين","التكنولوجيا":"سعيد جرادات"};
+  publicSubjects=raw.map(s=>({id:s.id||s.subject_id||s.subject_uuid,name:s.name||s.subject_name||s.title,teacher:s.teacher_name||teacherMap[s.name||s.subject_name||s.title]||"لم يُحدد اسم المعلم بعد",question_count:Number(s.question_count??s.available_questions??s.questions_count??0)})).filter(s=>s.id&&s.name&&Number.isFinite(s.question_count)&&s.question_count>0);
   renderPublicSubjectCards();
  }catch(e){
   console.error("public_exam_subjects:",e);
@@ -43,7 +61,29 @@ async function loadPublicExamSubjects(){
   if(box&&!box.querySelector("[data-retry]")){const b=document.createElement("button");b.className="primary-btn";b.type="button";b.dataset.retry="1";b.textContent="إعادة المحاولة";b.onclick=loadPublicExamSubjects;box.appendChild(b);}
  }
 }
-async function startPublicExam(subjectId){const s=publicSubjects.find(x=>x.id===subjectId),n=Number(document.getElementById("public-count-"+subjectId)?.value);if(!s||!Number.isInteger(n)||n<1||n>Number(s.question_count)){toast("اختر عدداً صحيحاً ضمن الأسئلة المتاحة.");return;}try{const {data,error}=await supabaseClient.rpc("public_exam_start",{p_subject_id:subjectId,p_question_count:n});if(error)throw error;activeExam={...randomizePublicExam(data),title:s.name+" - امتحان إلكتروني"};publicAnswers={};publicRemaining=Array(n).fill(60);publicExpired=Array(n).fill(false);publicIndex=0;publicResult=null;renderPublicExam();window.showView("student");startPublicExamClock();}catch(e){toast(e.message||"تعذر بدء الامتحان.");}}
+async function startPublicExam(subjectId,studentName,questionCount){
+ const s=publicSubjects.find(x=>x.id===subjectId),n=Number(questionCount),name=String(studentName||"").trim();
+ if(!s||name.length<3||!Number.isInteger(n)||n<1||n>Number(s.question_count)){toast("تحقق من اسم الطالب وعدد الأسئلة.");return;}
+ try{
+  const {data,error}=await supabaseClient.rpc("public_exam_start",{p_subject_id:subjectId,p_question_count:n,p_student_name:name,p_student_key:getStudentKey(),p_teacher_name:s.teacher||"لم يُحدد اسم المعلم بعد"});
+  if(error)throw error;
+  activeExam={...randomizePublicExam(data),title:s.name+" - امتحان إلكتروني",student_name:name,teacher_name:s.teacher||"لم يُحدد اسم المعلم بعد",started_client_at:Date.now()};
+  publicAnswers={};publicRemaining=Array(n).fill(60);publicExpired=Array(n).fill(false);publicIndex=0;publicResult=null;renderPublicExam();window.showView("student");startPublicExamClock();
+ }catch(e){toast(e.message||"تعذر بدء الامتحان.");}
+}
+async function loadPublicStudentHistory(){
+ const box=document.querySelector("#student .student-exams-panel");if(!box)return;
+ box.innerHTML="<h2>سجل نتائجي</h2><p>جارٍ تحميل النتائج...</p>";
+ try{
+  const {data,error}=await supabaseClient.rpc("public_exam_history",{p_student_key:getStudentKey()});if(error)throw error;
+  const rows=Array.isArray(data)?data:(typeof data==="string"?JSON.parse(data):[]);
+  const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  box.innerHTML='<div class="public-result-head"><h2>سجل نتائج '+esc(getStudentName()||"الطالب")+'</h2><p>النتائج المحفوظة على هذا المتصفح</p></div>'+
+   (rows.length?'<div class="table-scroll"><table class="question-preview"><thead><tr><th>التاريخ</th><th>المادة</th><th>المعلم</th><th>العلامة</th><th>الصحيحة</th><th>الخاطئة</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(new Date(r.submitted_at).toLocaleString("ar-PS"))+'</td><td>'+esc(r.subject_name)+'</td><td>'+esc(r.teacher_name)+'</td><td>'+esc(r.score)+' / '+esc(r.total)+'</td><td>'+esc(r.correct_count)+'</td><td>'+esc(r.wrong_count)+'</td></tr>').join("")+'</tbody></table></div>':'<p class="upload-status">لا توجد نتائج محفوظة لهذا المتصفح حتى الآن.</p>')+
+   '<button class="primary-btn" type="button" data-back>العودة للمواد</button>';
+  box.querySelector("[data-back]").onclick=()=>loadPublicExamSubjects();
+ }catch(e){box.innerHTML='<h2>تعذر تحميل سجل النتائج</h2><p class="upload-status error">'+esc(e.message)+'</p><button class="primary-btn" data-back>العودة</button>';box.querySelector("[data-back]").onclick=loadPublicExamSubjects;}
+}
 function publicStatus(i){const id=activeExam.questions[i].id;if(publicAnswers[id]!==undefined)return"answered";if(publicExpired[i])return"unanswered";return i===publicIndex?"waiting":"unanswered";}
 function renderPublicExam(){
  const box=document.querySelector("#student .student-exams-panel");if(!box||!activeExam)return;
@@ -79,4 +119,4 @@ else initPublicExamPortal();
 function openPublicStudentPortal(){window.location.href=window.location.pathname+"?student=1&portal=20261225-3";}
 
 // Expose student portal handlers explicitly for inline page actions.
-window.openLogin=openLogin;window.openPublicStudentPortal=openPublicStudentPortal;window.loadPublicExamSubjects=loadPublicExamSubjects;window.startPublicExam=startPublicExam;window.goPublicQuestion=goPublicQuestion;window.savePublicAnswer=savePublicAnswer;window.confirmPublicSubmit=confirmPublicSubmit;window.submitPublicExam=submitPublicExam;
+window.openLogin=openLogin;window.openPublicStudentPortal=openPublicStudentPortal;window.loadPublicExamSubjects=loadPublicExamSubjects;window.startPublicExam=startPublicExam;window.loadPublicStudentHistory=loadPublicStudentHistory;window.goPublicQuestion=goPublicQuestion;window.savePublicAnswer=savePublicAnswer;window.confirmPublicSubmit=confirmPublicSubmit;window.submitPublicExam=submitPublicExam;
