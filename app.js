@@ -232,7 +232,7 @@ async function saveTeacherProfile(event,teacherId){
   if(error)throw error;if(data?.error)throw new Error(data.error);
   toast(password?"تم تحديث بيانات المعلم وكلمة المرور والمواد.":"تم تحديث بيانات المعلم والمواد.");
   await loadAdminTeacherAssignments();await loadPublicTeacherNames();
- }catch(err){toast("تعذر تحديث بيانات المعلم: "+(err.message||"خطأ غير معروف"));}
+ }catch(err){let detail=err?.message||"خطأ غير معروف";try{const response=err?.context;if(response){let payload;try{payload=await response.clone().json();}catch{payload={error:await response.clone().text()};}detail=payload?.error||payload?.message||payload?.msg||JSON.stringify(payload)||detail;}}catch{}console.error("Teacher update failed:",err);toast("تعذر تحديث بيانات المعلم: "+detail);}
  finally{button.disabled=false;}
 }
 async function saveTeacherAssignments(event,teacherId){
