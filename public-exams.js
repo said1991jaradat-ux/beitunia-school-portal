@@ -102,7 +102,28 @@ function startPublicExamClock(){stopPublicClocks();const deadline=Date.parse(act
 function confirmPublicSubmit(){const unanswered=activeExam.questions.length-Object.keys(publicAnswers).length;if(unanswered&&!confirm("لديك "+unanswered+" سؤال/أسئلة دون إجابة. هل تريد تسليم الامتحان؟"))return;submitPublicExam(false);}
 async function submitPublicExam(auto){if(!activeExam||activeExam.submitting)return;activeExam.submitting=true;stopPublicClocks();const box=document.querySelector("#student .student-exams-panel");box.innerHTML="<h2>جارٍ تصحيح الامتحان...</h2>";try{const {data,error}=await supabaseClient.rpc("public_exam_submit",{p_attempt_id:activeExam.attempt_id,p_answers:publicAnswers});if(error)throw error;publicResult=data;activeExam=null;renderPublicResult(auto);}catch(e){activeExam.submitting=false;toast("تعذر تسليم الامتحان: "+e.message);box.innerHTML='<p class="upload-status error">'+qEscape(e.message)+'</p><button class="primary-btn" onclick="loadPublicExamSubjects()">العودة للمواد</button>';}}
 function renderPublicResult(auto){const box=document.querySelector("#student .student-exams-panel"),r=publicResult;if(!box||!r)return;box.innerHTML='<div class="public-result-head"><span class="eyebrow">انتهى الامتحان</span><h2>نتيجتك</h2><div class="public-score">'+r.score+' <small>/ '+r.total+'</small></div><p>الإجابات الصحيحة: '+r.correct_count+' • الخاطئة أو غير المجابة: '+r.wrong_count+'</p>'+(auto?'<p>تم التسليم تلقائياً عند انتهاء الوقت.</p>':'')+'</div><h3>مراجعة الأسئلة</h3><div class="public-review-list">'+(r.review||[]).map((q,i)=>'<article class="public-review-item '+(q.is_correct?"correct":"wrong")+'"><strong>السؤال '+(i+1)+': '+qEscape(q.question_text)+'</strong><p>إجابتك: '+qEscape(q.your_answer||"لم تتم الإجابة")+'</p><p>الإجابة الصحيحة: <strong>'+qEscape(q.correct_answer)+'</strong></p><span>'+(q.is_correct?"إجابة صحيحة":"إجابة خاطئة")+'</span></article>').join("")+'</div><button class="primary-btn" onclick="publicResult=null;loadPublicExamSubjects()">العودة إلى المواد</button>';}
+
+async function loadPublicStaffResults(){
+ const panel=document.querySelector("#teacher .public-staff-results");
+ if(!panel)return;
+ panel.hidden=false;panel.innerHTML="<h2>نتائج الطلبة</h2><p>جارٍ تحميل النتائج...</p>";
+ try{
+  const {data,error}=await supabaseClient.rpc("public_exam_staff_results");if(error)throw error;
+  const rows=Array.isArray(data)?data:(typeof data==="string"?JSON.parse(data):[]);
+  const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  panel.innerHTML='<h2>نتائج الطلبة</h2><p>إجمالي المحاولات المسلّمة: <strong>'+rows.length+'</strong></p>'+
+   (rows.length?'<div class="table-scroll"><table class="question-preview"><thead><tr><th>اسم الطالب</th><th>المادة</th><th>المعلم</th><th>العلامة</th><th>الصحيحة</th><th>الخاطئة</th><th>تاريخ التسليم</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.student_name)+'</td><td>'+esc(r.subject_name)+'</td><td>'+esc(r.teacher_name)+'</td><td>'+esc(r.score)+' / '+esc(r.total)+'</td><td>'+esc(r.correct_count)+'</td><td>'+esc(r.wrong_count)+'</td><td>'+esc(new Date(r.submitted_at).toLocaleString("ar-PS"))+'</td></tr>').join("")+'</tbody></table></div>':'<p class="upload-status">لا توجد نتائج امتحانات مسلّمة حتى الآن.</p>');
+ }catch(e){panel.innerHTML='<h2>نتائج الطلبة</h2><p class="upload-status error">'+String(e.message||e).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</p>';}
+}
+function installPublicStaffResults(){
+ const heading=document.querySelector("#teacher .page-heading");
+ if(!heading||heading.querySelector("[data-public-staff-results]"))return;
+ const button=document.createElement("button");button.type="button";button.className="outline-btn";button.dataset.publicStaffResults="1";button.textContent="نتائج الطلبة";button.addEventListener("click",loadPublicStaffResults);heading.appendChild(button);
+ const panel=document.createElement("section");panel.className="question-bank-panel public-staff-results";panel.hidden=true;panel.style.marginTop="22px";document.querySelector("#teacher")?.appendChild(panel);
+}
+
 function initPublicExamPortal(){
+ installPublicStaffResults();
  const params=new URLSearchParams(window.location.search);
  if(params.get("student")==="1"){
   if(typeof window.showView==="function")window.showView("student");
@@ -119,4 +140,4 @@ else initPublicExamPortal();
 function openPublicStudentPortal(){window.location.href=window.location.pathname+"?student=1&portal=20261225-3";}
 
 // Expose student portal handlers explicitly for inline page actions.
-window.openLogin=openLogin;window.openPublicStudentPortal=openPublicStudentPortal;window.loadPublicExamSubjects=loadPublicExamSubjects;window.startPublicExam=startPublicExam;window.loadPublicStudentHistory=loadPublicStudentHistory;window.goPublicQuestion=goPublicQuestion;window.savePublicAnswer=savePublicAnswer;window.confirmPublicSubmit=confirmPublicSubmit;window.submitPublicExam=submitPublicExam;
+window.openLogin=openLogin;window.openPublicStudentPortal=openPublicStudentPortal;window.loadPublicExamSubjects=loadPublicExamSubjects;window.startPublicExam=startPublicExam;window.loadPublicStudentHistory=loadPublicStudentHistory;window.loadPublicStaffResults=loadPublicStaffResults;window.goPublicQuestion=goPublicQuestion;window.savePublicAnswer=savePublicAnswer;window.confirmPublicSubmit=confirmPublicSubmit;window.submitPublicExam=submitPublicExam;
