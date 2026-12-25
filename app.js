@@ -19,6 +19,7 @@ let remoteQuestionRows=[];
 let subjectIdByName={};
 let teacherSubjectIds=[];
 let pendingQuestionRows=[];
+let teacherMaterialRows=[];
 let loginRole="student";
 
 function showView(id){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));document.getElementById(id)?.classList.add("active");window.scrollTo({top:0,behavior:"smooth"});}
@@ -106,25 +107,25 @@ function renderQuestionBank(){
  const query=(document.getElementById("bankSearch")?.value||"").trim().toLowerCase();const subject=document.getElementById("bankSubjectFilter")?.value||"";
  const visible=remoteQuestionRows.map((q,index)=>({...q,_index:index})).filter(q=>(currentProfile?.role==="admin"||teacherSubjectIds.includes(q.subject_id))&&(!subject||q.subject===subject)&&(!query||[q.question_text,q.unit_lesson,q.unit_name,q.lesson_name,q.subject].join(" ").toLowerCase().includes(query)));
  document.getElementById("bankSummary").textContent="عدد الأسئلة: "+remoteQuestionRows.length+" | المعروض: "+visible.length;
- body.innerHTML=visible.map(q=>'<tr><td>'+(q._index+1)+'</td><td>'+qEscape(q.subject)+'</td><td>'+qEscape(q.unit_lesson||"—")+'</td><td>'+qEscape(q.question_text)+'</td><td>'+qEscape(q.correct_answer)+'</td><td><div class="bank-actions"><button type="button" onclick="editBankQuestion('+q._index+')">تعديل</button><button type="button" class="delete-question" onclick="deleteBankQuestion('+q._index+')">حذف</button></div></td></tr>').join("");
+ body.innerHTML=visible.map(q=>'<tr><td>'+(q._index+1)+'</td><td>'+qEscape(q.subject)+'</td><td>'+qEscape(q.unit_lesson||"—")+'</td><td>'+qEscape(q.question_text)+'</td><td>'+qEscape(q.correct_answer)+'</td><td><div class="bank-actions">'+((currentProfile?.role==="admin"||q.created_by===currentProfile?.id)?'<button type="button" onclick="editBankQuestion('+q._index+')">تعديل</button><button type="button" class="delete-question" onclick="deleteBankQuestion('+q._index+')">حذف</button>':'<span class="tag">للقراءة فقط</span>')+'</div></td></tr>').join("");
  document.getElementById("bankEmpty").hidden=visible.length>0;
 }
 function editBankQuestion(index){
- const q=remoteQuestionRows[index];if(!q)return;const o=q.options||{};
+ const q=remoteQuestionRows[index];if(!q)return;if(currentProfile?.role==="teacher"&&q.created_by!==currentProfile.id){toast("يمكنك تعديل الأسئلة التي أضفتها فقط.");return;}const o=q.options||{};
  let modal=document.getElementById("bankEditModal");if(!modal){modal=document.createElement("div");modal.id="bankEditModal";modal.className="bank-edit-overlay";document.body.appendChild(modal);}
  modal.innerHTML='<div class="bank-edit-dialog" role="dialog" aria-modal="true"><div class="bank-edit-head"><div><span class="eyebrow">تعديل السؤال</span><h2>تعديل بيانات السؤال كاملة</h2><p>عدّل السؤال والخيارات والإجابة في نموذج واحد.</p></div><button type="button" class="bank-edit-close" onclick="closeBankEditor()">×</button></div><form onsubmit="saveBankQuestion(event,'+index+')"><label>الوحدة / الدرس<input id="editBankUnit" value="'+qEscape(q.unit_lesson||"")+'" required></label><label>نص السؤال<textarea id="editBankQuestion" rows="3" required>'+qEscape(q.question_text)+'</textarea></label><div class="bank-edit-options"><label>الخيار 1<input id="editBankA" value="'+qEscape(o.A||"")+'" required></label><label>الخيار 2<input id="editBankB" value="'+qEscape(o.B||"")+'" required></label><label>الخيار 3<input id="editBankC" value="'+qEscape(o.C||"")+'" required></label><label>الخيار 4<input id="editBankD" value="'+qEscape(o.D||"")+'" required></label></div><label>الإجابة الصحيحة<input id="editBankAnswer" value="'+qEscape(q.correct_answer||"")+'" required></label><div class="bank-edit-actions"><button type="button" class="bank-edit-cancel" onclick="closeBankEditor()">إلغاء</button><button type="submit" class="primary-btn">حفظ التعديلات</button></div></form></div>';
  modal.classList.add("open");
 }
 function closeBankEditor(){document.getElementById("bankEditModal")?.classList.remove("open");}
 async function saveBankQuestion(event,index){
- event.preventDefault();const q=remoteQuestionRows[index];if(!q)return;const get=id=>document.getElementById(id)?.value.trim()||"";
+ event.preventDefault();const q=remoteQuestionRows[index];if(!q)return;if(currentProfile?.role==="teacher"&&q.created_by!==currentProfile.id){toast("لا تملك صلاحية تعديل هذا السؤال.");return;}const get=id=>document.getElementById(id)?.value.trim()||"";
  const question=get("editBankQuestion"),unit=get("editBankUnit"),options={A:get("editBankA"),B:get("editBankB"),C:get("editBankC"),D:get("editBankD")},answer=get("editBankAnswer");
  if(!question||!unit||Object.values(options).some(x=>!x)||!Object.values(options).some(x=>qNorm(x)===qNorm(answer))){toast("تحقق من تعبئة الحقول وأن الإجابة تطابق أحد الخيارات.");return;}
  const parts=unit.split("/").map(x=>x.trim());const {error}=await supabaseClient.from("questions").update({question_text:question,options,correct_answer:answer,unit_name:parts[0]||"",lesson_name:parts.slice(1).join(" / ")}).eq("id",q.id);
  if(error){toast("تعذر التحديث: "+error.message);return;}closeBankEditor();await loadRemoteQuestionBank();toast("تم تحديث السؤال المشترك.");
 }
 async function deleteBankQuestion(index){
- const q=remoteQuestionRows[index];if(!q||!confirm("هل تريد حذف السؤال من بنك المدرسة المشترك؟"))return;
+ const q=remoteQuestionRows[index];if(!q)return;if(currentProfile?.role==="teacher"&&q.created_by!==currentProfile.id){toast("يمكنك حذف الأسئلة التي أضفتها فقط.");return;}if(!confirm("هل تريد حذف السؤال من بنك المدرسة المشترك؟"))return;
  const {error}=await supabaseClient.from("questions").delete().eq("id",q.id);if(error){toast("تعذر الحذف: "+error.message);return;}await loadRemoteQuestionBank();toast("تم حذف السؤال.");
 }
 
@@ -196,7 +197,7 @@ async function createTeacherAccount(event){
  if(!subject_ids.length){status.textContent="اختر مادة واحدة على الأقل للمعلم.";return;}
  button.disabled=true;status.textContent="جارٍ إنشاء الحساب وإسناد المواد...";
  try{
-  const {data,error}=await supabaseClient.functions.invoke("rapid-api",{body:{email,password,full_name:name,subject_ids}});
+  const {data,error}=await supabaseClient.functions.invoke("create-teacher-user",{body:{email,password,full_name:name,subject_ids}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
   status.textContent="تم إنشاء حساب المعلم وإسناد "+subject_ids.length+" مادة بنجاح. البريد: "+email+" — يجب تغيير كلمة المرور عند أول دخول.";
   document.getElementById("adminTeacherForm").reset();await loadAdminTeacherAssignments();await loadPublicTeacherNames();toast("تم إنشاء حساب المعلم وإسناد مواده.");
@@ -241,7 +242,7 @@ async function saveTeacherAssignments(event,teacherId){
  if(!subject_ids.length){toast("يجب إسناد مادة واحدة على الأقل للمعلم.");return;}
  button.disabled=true;
  try{
-  const {data,error}=await supabaseClient.functions.invoke("rapid-api",{body:{action:"assign_subjects",teacher_id:teacherId,subject_ids}});
+  const {data,error}=await supabaseClient.functions.invoke("create-teacher-user",{body:{action:"assign_subjects",teacher_id:teacherId,subject_ids}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
   toast("تم تحديث مواد المعلم بنجاح.");await loadAdminTeacherAssignments();await loadPublicTeacherNames();
  }catch(err){toast("تعذر حفظ المواد: "+(err.message||"خطأ غير معروف"));}
@@ -264,7 +265,7 @@ async function saveNewPassword(event){
   if(currentProfile)await enterAuthenticatedPortal(currentProfile);else window.location.replace(window.location.pathname);
  }catch(err){toast("تعذر تحديث كلمة المرور: "+err.message);}finally{button.disabled=false;}
 }
-async function enterAuthenticatedPortal(profile){if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، المواد المسندة إليك: "+Object.keys(subjectIdByName).join("، "));showView("teacher");renderManualQuestionPanel();}}
+async function enterAuthenticatedPortal(profile){if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، المواد المسندة إليك: "+Object.keys(subjectIdByName).join("، "));showView("teacher");renderManualQuestionPanel();renderTeacherWorkspace();}}
 async function sendPasswordReset(){
  const email=document.querySelector('#loginModal input[autocomplete="username"]')?.value.trim().toLowerCase();
  if(!email){toast("أدخل بريدك الإلكتروني أولاً ثم اضغط استرجاع كلمة المرور.");return;}
@@ -311,7 +312,7 @@ async function restoreAuthSession(){
  if(!supabaseClient){setQuestionAccess("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");return;}
  supabaseClient.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){openPasswordChange(false);}if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();}});
  const {data:{session}}=await supabaseClient.auth.getSession();
- if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;currentUserEmail=session.user.email||"";try{if(profile.must_change_password){openPasswordChange(true);}else if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، المواد المسندة إليك: "+Object.keys(subjectIdByName).join("، "));renderManualQuestionPanel();}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
+ if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;currentUserEmail=session.user.email||"";try{if(profile.must_change_password){openPasswordChange(true);}else if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، المواد المسندة إليك: "+Object.keys(subjectIdByName).join("، "));renderManualQuestionPanel();renderTeacherWorkspace();}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
  setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();
 }
 
@@ -393,6 +394,92 @@ async function submitStudentExam(event,automatic=false){
   const box=document.querySelector("#student .student-exams-panel");
   box.innerHTML='<div class="locked-panel"><h2>تم تسليم الامتحان بنجاح</h2><p>'+(automatic?"انتهى الوقت وتم تسليم إجاباتك تلقائياً.":qEscape(data.message||"تم استلام إجاباتك."))+'</p>'+(data.show_result?'<h3>علامتك: '+data.score+' من '+data.total+'</h3>':"")+'<button class="primary-btn" onclick="loadStudentExams()">العودة إلى الامتحانات</button></div>';
  }catch(err){if(submit)submit.disabled=false;toast("تعذر تسليم الامتحان: "+err.message);}
+}
+
+
+function renderTeacherWorkspace(){
+ if(!currentProfile||!["teacher","admin"].includes(currentProfile.role))return;
+ let mp=document.getElementById("teacherMaterialsPanel");
+ if(!mp){mp=document.createElement("section");mp.id="teacherMaterialsPanel";mp.className="question-upload-panel";document.querySelector("#teacher .teacher-features")?.after(mp);}
+ mp.innerHTML='<div class="upload-heading"><div><span class="eyebrow">إدارة المحتوى التعليمي</span><h2>موادي والدروس والملفات</h2><p>أضف درساً نصياً أو ملفاً أو فيديو لمادة مسندة إليك.</p></div><span class="upload-icon">📚</span></div>'+
+ '<form id="teacherMaterialForm" class="manual-question-form" onsubmit="saveTeacherMaterial(event)">'+
+ '<label>المادة<select id="teacherMaterialSubject" required>'+teacherSubjectOptions()+'</select></label>'+
+ '<label>نوع المحتوى<select id="teacherMaterialType"><option value="lesson">درس نصي</option><option value="pdf">ملف / كتاب</option><option value="video">فيديو</option><option value="link">رابط خارجي</option></select></label>'+
+ '<label>عنوان المحتوى<input id="teacherMaterialTitle" maxlength="180" required></label><label>الوحدة<input id="teacherMaterialUnit" maxlength="120"></label><label>الدرس<input id="teacherMaterialLesson" maxlength="120"></label>'+
+ '<label class="manual-question-full">وصف مختصر<textarea id="teacherMaterialDescription" rows="2"></textarea></label>'+
+ '<label class="manual-question-full">محتوى الدرس النصي<textarea id="teacherMaterialContent" rows="5" placeholder="اكتب شرح الدرس هنا"></textarea></label>'+
+ '<label>رابط الفيديو أو المصدر (اختياري)<input id="teacherMaterialUrl" type="url" placeholder="https://..."></label>'+
+ '<label>رفع ملف PDF أو فيديو أو صورة أو Word<input id="teacherMaterialFile" type="file" accept=".pdf,.mp4,.webm,.jpg,.jpeg,.png,.doc,.docx"></label>'+
+ '<label><input id="teacherMaterialPublished" type="checkbox" checked> إظهار المحتوى للطلبة عند الحفظ</label>'+
+ '<div class="bank-actions"><button class="primary-btn" type="submit">حفظ المحتوى</button><button class="outline-btn" type="button" onclick="resetTeacherMaterialForm()">إلغاء التعديل</button></div></form>'+
+ '<div id="teacherMaterialStatus" class="upload-status" aria-live="polite"></div><h3>المحتوى المضاف لموادك</h3><div id="teacherMaterialsList">جارٍ تحميل المحتوى...</div>';
+ let pp=document.getElementById("teacherProfilePanel");
+ if(!pp){pp=document.createElement("section");pp.id="teacherProfilePanel";pp.className="question-upload-panel";mp.after(pp);}
+ pp.innerHTML='<div class="upload-heading"><div><span class="eyebrow">إعدادات الحساب</span><h2>ملفي الشخصي</h2><p>يمكنك تحديث اسم العرض وتغيير كلمة المرور. تعديل البريد الإلكتروني من المدير.</p></div><span class="upload-icon">👤</span></div>'+
+ '<form id="teacherOwnProfileForm" onsubmit="saveTeacherOwnProfile(event)"><label>الاسم الكامل<input id="teacherOwnFullName" maxlength="120" required value="'+qEscape(currentProfile.full_name||"")+'"></label>'+
+ '<label>البريد الإلكتروني<input type="email" readonly value="'+qEscape(currentUserEmail||"")+'"></label><button class="primary-btn" type="submit">حفظ الاسم</button><button class="outline-btn" type="button" onclick="openPasswordChange(false)">تغيير كلمة المرور</button></form><div id="teacherOwnProfileStatus" class="upload-status" aria-live="polite"></div>';
+ loadTeacherMaterials();
+}
+function resetTeacherMaterialForm(){
+ const form=document.getElementById("teacherMaterialForm");if(!form)return;form.reset();delete form.dataset.materialId;
+ const status=document.getElementById("teacherMaterialStatus");if(status)status.textContent="";
+ const button=form.querySelector('button[type="submit"]');if(button)button.textContent="حفظ المحتوى";
+}
+async function loadTeacherMaterials(){
+ const box=document.getElementById("teacherMaterialsList");if(!box||!currentProfile)return;box.textContent="جارٍ تحميل المحتوى...";
+ try{
+  const {data,error}=await supabaseClient.from("materials").select("id,subject_id,title,description,unit_name,lesson_name,content_text,file_path,external_url,material_type,is_published,created_at,subjects(name)").order("created_at",{ascending:false});
+  if(error)throw error;teacherMaterialRows=data||[];
+  if(!teacherMaterialRows.length){box.innerHTML='<p class="upload-status">لا يوجد محتوى مضاف لموادك حتى الآن.</p>';return;}
+  box.innerHTML=teacherMaterialRows.map(m=>{const kind=({lesson:"درس نصي",pdf:"ملف",video:"فيديو",link:"رابط"})[m.material_type]||"محتوى";
+   return '<article class="exam-list-item"><div><strong>'+qEscape(m.title)+'</strong><span>'+qEscape(m.subjects?.name||"")+' • '+qEscape([m.unit_name,m.lesson_name].filter(Boolean).join(" / ")||"دون تصنيف")+' • '+kind+' • '+(m.is_published?"منشور للطلبة":"مسودة")+'</span></div><div class="bank-actions"><button type="button" class="outline-btn" onclick="openTeacherMaterial(\''+m.id+'\')">تعديل</button><button type="button" class="delete-question" onclick="deleteTeacherMaterial(\''+m.id+'\')">حذف</button></div></article>';
+  }).join("");
+ }catch(err){box.innerHTML='<p class="upload-status error">تعذر تحميل المحتوى: '+qEscape(err.message)+'</p>';}
+}
+function openTeacherMaterial(id){
+ const m=teacherMaterialRows.find(x=>x.id===id),form=document.getElementById("teacherMaterialForm");if(!m||!form)return;form.dataset.materialId=id;
+ document.getElementById("teacherMaterialSubject").value=m.subject_id;document.getElementById("teacherMaterialType").value=m.material_type||"lesson";
+ document.getElementById("teacherMaterialTitle").value=m.title||"";document.getElementById("teacherMaterialUnit").value=m.unit_name||"";document.getElementById("teacherMaterialLesson").value=m.lesson_name||"";
+ document.getElementById("teacherMaterialDescription").value=m.description||"";document.getElementById("teacherMaterialContent").value=m.content_text||"";
+ document.getElementById("teacherMaterialUrl").value=m.external_url||"";document.getElementById("teacherMaterialPublished").checked=!!m.is_published;
+ form.querySelector('button[type="submit"]').textContent="حفظ التعديلات";form.scrollIntoView({behavior:"smooth",block:"center"});
+}
+async function saveTeacherMaterial(event){
+ event.preventDefault();if(!currentProfile||!["teacher","admin"].includes(currentProfile.role))return;
+ const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),status=document.getElementById("teacherMaterialStatus"),subject_id=document.getElementById("teacherMaterialSubject").value;
+ if(!subject_id||(currentProfile.role==="teacher"&&!teacherSubjectIds.includes(subject_id))){status.textContent="هذه المادة غير مسندة إلى حسابك.";return;}
+ const materialId=form.dataset.materialId||null,old=materialId?teacherMaterialRows.find(x=>x.id===materialId):null,file=document.getElementById("teacherMaterialFile").files?.[0]||null,type=document.getElementById("teacherMaterialType").value;
+ if(file&&file.size>50*1024*1024){status.textContent="حجم الملف يتجاوز الحد المسموح (50 MB).";return;}
+ button.disabled=true;status.textContent="جارٍ حفظ المحتوى...";let uploadedPath=null;
+ try{
+  let file_path=old?.file_path||null;
+  if(file){const safeName=file.name.replace(/[^\p{L}\p{N}._-]+/gu,"_");uploadedPath=subject_id+"/"+currentProfile.id+"/"+Date.now()+"_"+safeName;
+   const {error:uploadError}=await supabaseClient.storage.from("learning-materials").upload(uploadedPath,file,{upsert:false,contentType:file.type||undefined});
+   if(uploadError)throw uploadError;file_path=uploadedPath;
+  }
+  const payload={subject_id,title:document.getElementById("teacherMaterialTitle").value.trim(),description:document.getElementById("teacherMaterialDescription").value.trim()||null,
+   unit_name:document.getElementById("teacherMaterialUnit").value.trim()||null,lesson_name:document.getElementById("teacherMaterialLesson").value.trim()||null,
+   content_text:document.getElementById("teacherMaterialContent").value.trim()||null,external_url:document.getElementById("teacherMaterialUrl").value.trim()||null,
+   material_type:type,file_path,is_published:document.getElementById("teacherMaterialPublished").checked,...(!materialId?{created_by:currentProfile.id}:{})};
+  const result=materialId?await supabaseClient.from("materials").update(payload).eq("id",materialId):await supabaseClient.from("materials").insert(payload);
+  if(result.error)throw result.error;if(file&&old?.file_path)await supabaseClient.storage.from("learning-materials").remove([old.file_path]);
+  status.textContent=materialId?"تم تحديث المحتوى بنجاح.":"تمت إضافة المحتوى بنجاح.";resetTeacherMaterialForm();await loadTeacherMaterials();
+ }catch(err){if(uploadedPath)await supabaseClient.storage.from("learning-materials").remove([uploadedPath]);status.textContent="تعذر حفظ المحتوى: "+(err.message||"خطأ غير معروف");}
+ finally{button.disabled=false;}
+}
+async function deleteTeacherMaterial(id){
+ const m=teacherMaterialRows.find(x=>x.id===id);if(!m||!confirm("هل تريد حذف هذا المحتوى؟"))return;
+ try{const {error}=await supabaseClient.from("materials").delete().eq("id",id);if(error)throw error;if(m.file_path)await supabaseClient.storage.from("learning-materials").remove([m.file_path]);await loadTeacherMaterials();toast("تم حذف المحتوى.");}
+ catch(err){toast("تعذر حذف المحتوى: "+err.message);}
+}
+async function saveTeacherOwnProfile(event){
+ event.preventDefault();if(currentProfile?.role!=="teacher")return;
+ const name=document.getElementById("teacherOwnFullName").value.trim(),status=document.getElementById("teacherOwnProfileStatus"),button=event.currentTarget.querySelector('button[type="submit"]');
+ if(name.length<3){status.textContent="أدخل الاسم الكامل بشكل صحيح.";return;}button.disabled=true;status.textContent="جارٍ حفظ البيانات...";
+ try{const {error}=await supabaseClient.from("profiles").update({full_name:name}).eq("id",currentProfile.id);if(error)throw error;
+  const {error:authError}=await supabaseClient.auth.updateUser({data:{full_name:name}});if(authError)throw authError;
+  currentProfile.full_name=name;status.textContent="تم تحديث الاسم بنجاح.";const identity=document.getElementById("teacherSignedInAs");if(identity)identity.textContent="الحساب المسجّل حالياً: "+name+(currentUserEmail?" — "+currentUserEmail:"");toast("تم تحديث الملف الشخصي.");
+ }catch(err){status.textContent="تعذر تحديث الملف الشخصي: "+err.message;}finally{button.disabled=false;}
 }
 
 renderMaterials();
