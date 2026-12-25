@@ -43,7 +43,7 @@ function showStudentExamStart(subjectId){
  box.querySelector("#publicBackSubjects").onclick=()=>renderPublicSubjectCards();
  box.querySelector("#publicConfirmStart").onclick=()=>{const name=box.querySelector("#publicStudentName").value.trim();if(name.length<3){toast("يرجى كتابة اسم الطالب كاملاً.");return;}localStorage.setItem("beitunia_student_name",name);startPublicExam(subjectId,n,name);};
 }
-async function loadPublicExamSubjects(){
+async async function loadPublicExamSubjects(){
  publicSubjects=[];
  renderPublicSubjectCards("جارٍ تحميل المواد المتاحة...");
  try{
