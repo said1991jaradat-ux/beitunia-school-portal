@@ -201,3 +201,7 @@ main{max-width:1640px}
 .school-whatsapp-button:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(15,90,48,.34);background:#159e4a}
 .school-whatsapp-button svg{width:25px;height:25px;flex:0 0 25px}
 @media(max-width:600px){.school-whatsapp-button{left:14px;bottom:14px;padding:12px 15px;font-size:12px}.school-whatsapp-button svg{width:23px;height:23px;flex-basis:23px}}
+
+.public-review-toggle{display:inline-flex;align-items:center;gap:7px;margin:12px 0 4px;padding:8px 13px;border:1px solid #d9e3e9;border-radius:9px;background:#f6f8fa;color:#526879;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.public-review-toggle.marked{background:#fff6dc;border-color:#e8c35d;color:#94620b}
+.public-question-nav button{min-width:38px;padding:0 5px}
