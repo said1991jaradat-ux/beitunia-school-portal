@@ -215,9 +215,25 @@ async function loadAdminTeacherAssignments(){
   if(!teachers?.length){box.textContent="لا توجد حسابات معلمين حتى الآن.";return;}
   box.innerHTML=teachers.map(t=>{
    const selected=(links||[]).filter(x=>x.teacher_id===t.id).map(x=>x.subject_id);
-   return '<form class="teacher-assignment-row" onsubmit="saveTeacherAssignments(event,\''+t.id+'\')"><div class="teacher-assignment-identity"><strong>'+qEscape(t.full_name||"معلم دون اسم")+'</strong><small>'+qEscape(t.email||"")+'</small></div>'+teacherSubjectCheckboxes(selected)+'<button class="outline-btn" type="submit">حفظ المواد</button></form>';
+   return '<form class="teacher-assignment-row" data-teacher-id="'+qEscape(t.id)+'" onsubmit="saveTeacherProfile(event,this.dataset.teacherId)"><div class="teacher-assignment-identity"><strong>'+qEscape(t.full_name||"معلم دون اسم")+'</strong><small>'+qEscape(t.email||"")+'</small></div><label>اسم المعلم<input name="teacher_full_name" value="'+qEscape(t.full_name||"")+'" maxlength="120" required></label><label>البريد الإلكتروني<input name="teacher_email" type="email" value="'+qEscape(t.email||"")+'" maxlength="254" required></label><label>كلمة مرور جديدة (اختياري)<input name="teacher_password" type="password" minlength="8" autocomplete="new-password" placeholder="اتركه فارغاً دون تغيير"></label><div class="teacher-subject-assignment"><strong>المواد التي يدرّسها</strong>'+teacherSubjectCheckboxes(selected)+'</div><button class="primary-btn" type="submit">حفظ بيانات المعلم</button></form>';
   }).join("");
  }catch(err){box.textContent="تعذر تحميل إسنادات المعلمين: "+(err.message||"خطأ غير معروف");}
+}
+async function saveTeacherProfile(event,teacherId){
+ event.preventDefault();if(currentProfile?.role!=="admin")return;
+ const form=event.currentTarget,button=form.querySelector('button[type="submit"]');
+ const full_name=form.querySelector('[name="teacher_full_name"]').value.trim(),email=form.querySelector('[name="teacher_email"]').value.trim().toLowerCase(),password=form.querySelector('[name="teacher_password"]').value;
+ const subject_ids=Array.from(form.querySelectorAll('input[name="teacher_subject_ids"]:checked')).map(x=>x.value);
+ if(!full_name||!email||!subject_ids.length){toast("أدخل الاسم والبريد واختر مادة واحدة على الأقل.");return;}
+ if(password&&password.length<8){toast("كلمة المرور يجب أن تكون 8 أحرف على الأقل.");return;}
+ button.disabled=true;
+ try{
+  const {data,error}=await supabaseClient.functions.invoke("create-teacher-user",{body:{action:"update_teacher",teacher_id:teacherId,full_name,email,password,subject_ids}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  toast(password?"تم تحديث بيانات المعلم وكلمة المرور والمواد.":"تم تحديث بيانات المعلم والمواد.");
+  await loadAdminTeacherAssignments();await loadPublicTeacherNames();
+ }catch(err){toast("تعذر تحديث بيانات المعلم: "+(err.message||"خطأ غير معروف"));}
+ finally{button.disabled=false;}
 }
 async function saveTeacherAssignments(event,teacherId){
  event.preventDefault();if(currentProfile?.role!=="admin")return;
