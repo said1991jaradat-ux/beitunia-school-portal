@@ -88,7 +88,7 @@ drop policy if exists "teachers insert assigned learning materials" on public.ma
 drop policy if exists "teachers update assigned learning materials" on public.materials;
 drop policy if exists "teachers delete assigned learning materials" on public.materials;
 create policy "public read published learning materials" on public.materials
-  for select to anon, authenticated using (is_published = true);
+  for select to anon using (is_published = true);
 create policy "teachers read assigned learning materials" on public.materials
   for select to authenticated using (
     public.current_role() = 'admin'
