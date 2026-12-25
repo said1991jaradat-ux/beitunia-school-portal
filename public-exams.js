@@ -41,7 +41,7 @@ function showStudentExamStart(subjectId){
  const esc=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  box.innerHTML='<div class="public-exam-start-card"><span class="eyebrow">بيانات الطالب قبل البدء</span><h2>'+esc(s.name)+'</h2><p>المعلم: <strong>'+esc(s.teacher||"لم يُحدد اسم المعلم بعد")+'</strong></p><p>عدد الأسئلة: <strong>'+n+'</strong></p><label for="publicStudentName">اسم الطالب كاملاً</label><input id="publicStudentName" type="text" maxlength="100" autocomplete="name" placeholder="اكتب اسمك كما هو في سجلات المدرسة" value="'+esc(getStudentName())+'"><div class="public-exam-actions"><button class="outline-btn" type="button" id="publicBackSubjects">رجوع</button><button class="primary-btn" type="button" id="publicConfirmStart">ابدأ الامتحان</button></div></div>';
  box.querySelector("#publicBackSubjects").onclick=()=>renderPublicSubjectCards();
- box.querySelector("#publicConfirmStart").onclick=()=>{const name=box.querySelector("#publicStudentName").value.trim();if(name.length<3){toast("يرجى كتابة اسم الطالب كاملاً.");return;}localStorage.setItem("beitunia_student_name",name);startPublicExam(subjectId,n,name);};
+ box.querySelector("#publicConfirmStart").onclick=()=>{const name=box.querySelector("#publicStudentName").value.trim();if(name.length<3){toast("يرجى كتابة اسم الطالب كاملاً.");return;}localStorage.setItem("beitunia_student_name",name);startPublicExam(subjectId,name,n);};
 }
 async function loadPublicExamSubjects(){
  publicSubjects=[];
