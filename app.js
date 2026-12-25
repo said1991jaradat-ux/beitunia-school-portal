@@ -38,7 +38,7 @@ async function handleQuestionFile(event){
  const status=document.getElementById("questionUploadStatus");status.className="upload-status";status.textContent="جارٍ قراءة الملف...";document.getElementById("questionFileName").textContent=file.name;document.getElementById("importQuestionsBtn").disabled=true;pendingQuestionRows=[];
  try{
   if(!currentProfile)throw new Error("سجّل الدخول بحساب معلم أو مدير أولاً.");
-  const subject=document.getElementById("questionSubject")?.value;if(!subject)throw new Error("اختر المادة أولاً.");
+  const subject=document.getElementById("questionSubject")?.value;if(!subject||!subjectIdByName[subject])throw new Error("اختر مادة مسندة إلى حسابك أولاً.");
   if(!window.XLSX)throw new Error("تعذّر تحميل قارئ Excel. حدّث الصفحة وحاول مجدداً.");
   const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});const sheet=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});if(!rows.length)throw new Error("الملف فارغ أو لا يحتوي أسئلة.");
   pendingQuestionRows=rows.map((r,i)=>{const unitLesson=qField(r,"unit_lesson"),question=qField(r,"question"),options={A:qField(r,"a"),B:qField(r,"b"),C:qField(r,"c"),D:qField(r,"d")},answer=qField(r,"answer"),issues=[];if(!question)issues.push("نص السؤال مفقود");if(Object.values(options).some(x=>!x))issues.push("يجب تعبئة الخيارات الأربعة");if(!answer)issues.push("الإجابة الصحيحة مفقودة");else if(!Object.values(options).some(x=>qNorm(x)===qNorm(answer)))issues.push("نص الإجابة لا يطابق أي خيار");const parts=unitLesson.split("/").map(x=>x.trim());return{rowNumber:i+2,subject,unit:parts[0]||"",lesson:parts.slice(1).join(" / "),unitLesson,question,options,answer,issues};});
@@ -53,11 +53,34 @@ async function importQuestionRows(){
  const button=document.getElementById("importQuestionsBtn");button.disabled=true;
  try{
   const known=new Set(remoteQuestionRows.map(questionFingerprint));const batch=[];let duplicates=0;
-  for(const q of pendingQuestionRows){const row={subject:q.subject,unit_lesson:q.unitLesson,question_text:q.question,options:q.options,correct_answer:q.answer};const key=questionFingerprint(row);if(known.has(key)){duplicates++;continue;}known.add(key);const subject_id=subjectIdByName[q.subject];if(!subject_id)throw new Error("المادة غير موجودة في قاعدة البيانات: "+q.subject);batch.push({subject_id,created_by:currentProfile.id,unit_name:q.unit,lesson_name:q.lesson,question_text:q.question,question_type:"mcq",options:q.options,correct_answer:q.answer,points:1});}
+  for(const q of pendingQuestionRows){const row={subject:q.subject,unit_lesson:q.unitLesson,question_text:q.question,options:q.options,correct_answer:q.answer};const key=questionFingerprint(row);if(known.has(key)){duplicates++;continue;}known.add(key);const subject_id=subjectIdByName[q.subject];if(!subject_id||(currentProfile.role==="teacher"&&!teacherSubjectIds.includes(subject_id)))throw new Error("المادة غير مسندة إلى حسابك: "+q.subject);batch.push({subject_id,created_by:currentProfile.id,unit_name:q.unit,lesson_name:q.lesson,question_text:q.question,question_type:"mcq",options:q.options,correct_answer:q.answer,points:1});}
   let added=0;
   for(const row of batch){const {error}=await supabaseClient.from("questions").insert(row);if(error){if(error.code==="23505"){duplicates++;continue;}throw error;}added++;}
   pendingQuestionRows=[];document.getElementById("questionPreviewWrap").hidden=true;document.getElementById("questionFile").value="";document.getElementById("questionFileName").textContent="لم يتم اختيار ملف بعد";document.getElementById("questionUploadStatus").className="upload-status success";document.getElementById("questionUploadStatus").textContent="تم حفظ "+added+" سؤالاً في البنك المشترك، وتجاوز "+duplicates+" سؤالاً مكرراً.";await loadRemoteQuestionBank();toast("تم حفظ الأسئلة في قاعدة البيانات المشتركة.");
  }catch(err){toast("تعذر حفظ الأسئلة: "+(err.message||"خطأ غير معروف"));button.disabled=false;}
+}
+function downloadQuestionTemplate(){
+ if(!window.XLSX){toast("تعذر تحميل أداة إنشاء ملف Excel.");return;}
+ const headers=["الوحدة / الدرس","نص السؤال","الخيار 1","الخيار 2","الخيار 3","الخيار 4","الإجابة الصحيحة"];
+ const ws=XLSX.utils.aoa_to_sheet([headers,["الوحدة الأولى / الدرس الأول","اكتب نص السؤال هنا","الخيار الأول","الخيار الثاني","الخيار الثالث","الخيار الرابع","الخيار الأول"]]);
+ ws["!cols"]=[{wch:22},{wch:48},{wch:24},{wch:24},{wch:24},{wch:24},{wch:26}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"الأسئلة");XLSX.writeFile(wb,"نموذج_أسئلة_مدرسة_بيتونيا.xlsx");
+}
+function renderManualQuestionPanel(){
+ if(!currentProfile||!["teacher","admin"].includes(currentProfile.role))return;
+ let panel=document.getElementById("manualQuestionPanel");
+ if(!panel){panel=document.createElement("section");panel.id="manualQuestionPanel";panel.className="question-upload-panel";document.querySelector("#teacher .question-upload-panel")?.before(panel);}
+ panel.innerHTML='<div class="upload-heading"><div><span class="eyebrow">إضافة مباشرة</span><h2>إضافة سؤال اختيار من متعدد</h2><p>أضف سؤالاً إلى بنك المادة المسندة إليك.</p></div><span class="upload-icon">✍️</span></div><form id="manualQuestionForm" class="manual-question-form" onsubmit="saveManualMcq(event)"><label>المادة<select id="manualQuestionSubject" required>'+teacherSubjectOptions()+'</select></label><label>الوحدة / الدرس<input id="manualQuestionUnit" required placeholder="الوحدة الأولى / الدرس الأول"></label><label class="manual-question-full">نص السؤال<textarea id="manualQuestionText" rows="3" required></textarea></label><div class="manual-question-options"><label>الخيار الأول<input id="manualQuestionA" required></label><label>الخيار الثاني<input id="manualQuestionB" required></label><label>الخيار الثالث<input id="manualQuestionC" required></label><label>الخيار الرابع<input id="manualQuestionD" required></label></div><label>الإجابة الصحيحة<select id="manualQuestionAnswer" required><option value="">اختر الإجابة الصحيحة</option><option value="A">الخيار الأول</option><option value="B">الخيار الثاني</option><option value="C">الخيار الثالث</option><option value="D">الخيار الرابع</option></select></label><button class="primary-btn" type="submit">حفظ السؤال</button></form><div id="manualQuestionStatus" class="upload-status" aria-live="polite"></div>';
+}
+async function saveManualMcq(event){
+ event.preventDefault();if(!currentProfile||!["teacher","admin"].includes(currentProfile.role))return;
+ const subject=document.getElementById("manualQuestionSubject").value,subject_id=subjectIdByName[subject],unit=document.getElementById("manualQuestionUnit").value.trim(),question=document.getElementById("manualQuestionText").value.trim(),options={A:document.getElementById("manualQuestionA").value.trim(),B:document.getElementById("manualQuestionB").value.trim(),C:document.getElementById("manualQuestionC").value.trim(),D:document.getElementById("manualQuestionD").value.trim()},letter=document.getElementById("manualQuestionAnswer").value,status=document.getElementById("manualQuestionStatus");
+ if(!subject_id||(currentProfile.role==="teacher"&&!teacherSubjectIds.includes(subject_id))){status.textContent="المادة غير مسندة إلى حسابك.";return;}
+ if(!unit||!question||Object.values(options).some(x=>!x)||!options[letter]){status.textContent="أكمل جميع الحقول وحدد الإجابة الصحيحة.";return;}
+ const parts=unit.split("/").map(x=>x.trim());
+ const {error}=await supabaseClient.from("questions").insert({subject_id,created_by:currentProfile.id,unit_name:parts[0]||"",lesson_name:parts.slice(1).join(" / "),question_text:question,question_type:"mcq",options,correct_answer:options[letter],points:1});
+ if(error){status.textContent="تعذر حفظ السؤال: "+error.message;return;}
+ document.getElementById("manualQuestionForm").reset();status.textContent="تمت إضافة السؤال إلى بنك المادة.";await loadRemoteQuestionBank();toast("تم حفظ السؤال بنجاح.");
 }
 function renderQuestionBank(){
  const body=document.getElementById("questionBankBody");if(!body)return;
