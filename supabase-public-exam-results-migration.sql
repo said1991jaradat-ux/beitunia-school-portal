@@ -115,4 +115,55 @@ revoke all on function public.public_exam_history(text) from public;
 grant execute on function public.public_exam_start(uuid,integer,text,text,text) to anon,authenticated;
 grant execute on function public.public_exam_history(text) to anon,authenticated;
 
+
+-- نتائج المعلمين والمدير: المعلم يرى نتائجه المسندة إليه، والمدير يرى الجميع.
+create or replace function public.public_exam_staff_results()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_name text;
+  v_role text;
+  v_rows jsonb;
+begin
+  if auth.uid() is null then
+    raise exception 'يجب تسجيل الدخول بحساب معلم أو مدير.';
+  end if;
+
+  select full_name,role::text into v_name,v_role
+  from public.profiles where id=auth.uid();
+
+  if v_role not in ('teacher','admin') then
+    raise exception 'هذه الصفحة مخصصة للمعلمين والمدير.';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'student_name',a.student_name,
+    'teacher_name',a.teacher_name,
+    'subject_name',s.name,
+    'started_at',a.started_at,
+    'submitted_at',a.submitted_at,
+    'score',coalesce(a.result->>'score','0'),
+    'total',coalesce(a.result->>'total','0'),
+    'correct_count',coalesce(a.result->>'correct_count','0'),
+    'wrong_count',coalesce(a.result->>'wrong_count','0')
+  ) order by a.submitted_at desc),'[]'::jsonb)
+  into v_rows
+  from public.public_exam_attempts a
+  join public.subjects s on s.id=a.subject_id
+  where a.submitted_at is not null
+    and (v_role='admin' or a.teacher_name=v_name);
+
+  return v_rows;
+end;
+$;
+
+alter function public.public_exam_staff_results() owner to postgres;
+revoke all on function public.public_exam_staff_results() from public;
+grant execute on function public.public_exam_staff_results() to authenticated;
+
+
 commit;
