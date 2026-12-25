@@ -70,14 +70,14 @@ begin
     join lesson_order lo using (lesson_key)
   ),
   chosen as (
-    select id
+    select id, lesson_no, lesson_question_no
     from ranked
     order by lesson_question_no, lesson_no
     limit p_question_count
   )
   select
     p_subject_id,
-    array_agg(id order by id),
+    array_agg(id order by lesson_question_no, lesson_no),
     p_question_count * 60,
     btrim(p_student_name),
     coalesce(nullif(btrim(p_teacher_name), ''), 'لم يُحدد اسم المعلم بعد'),
@@ -92,7 +92,7 @@ begin
     'question_text', q.question_text,
     'options', q.options,
     'points', q.points
-  ) order by q.created_at, q.id)
+  ) order by array_position(v_attempt.question_ids, q.id))
   into v_questions
   from public.questions q
   where q.id=any(v_attempt.question_ids);
