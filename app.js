@@ -98,7 +98,7 @@ async function handleQuestionFile(event){
 }
 function renderQuestionPreview(){const wrap=document.getElementById("questionPreviewWrap"),body=document.getElementById("questionPreviewBody");wrap.hidden=false;document.getElementById("questionPreviewCount").textContent="("+pendingQuestionRows.length+")";body.innerHTML=pendingQuestionRows.slice(0,100).map(q=>'<tr class="'+(q.issues.length?"row-error":"")+'"><td>'+q.rowNumber+'</td><td>'+qEscape(q.subject)+'</td><td>'+qEscape(q.question)+'</td><td>اختيار من متعدد</td><td>'+qEscape(q.answer)+'</td><td>'+(q.issues.length?qEscape(q.issues.join("، ")):"سليم")+'</td></tr>').join("");if(pendingQuestionRows.length>100)body.insertAdjacentHTML("beforeend",'<tr><td colspan="6">تُعرض أول 100 نتيجة فقط.</td></tr>');}
 
-async async function importQuestionRows(){
+async function importQuestionRows(){
  if(!currentProfile){toast("سجّل الدخول أولاً.");return;}
  if(!pendingQuestionRows.length||pendingQuestionRows.some(q=>q.issues.length))return;
  const button=document.getElementById("importQuestionsBtn");button.disabled=true;
