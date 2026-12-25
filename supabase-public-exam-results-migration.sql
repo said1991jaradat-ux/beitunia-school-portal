@@ -123,7 +123,7 @@ language plpgsql
 stable
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_name text;
   v_role text;
@@ -159,7 +159,7 @@ begin
 
   return v_rows;
 end;
-$;
+$$;
 
 alter function public.public_exam_staff_results() owner to postgres;
 revoke all on function public.public_exam_staff_results() from public;
