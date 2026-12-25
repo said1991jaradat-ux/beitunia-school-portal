@@ -121,8 +121,9 @@ async function loadPublicStaffResults(){
   if(rows&& !Array.isArray(rows) && Array.isArray(rows.results))rows=rows.results;
   if(!Array.isArray(rows))throw new Error("وصل رد غير متوقع من قاعدة البيانات: "+JSON.stringify(rows).slice(0,400));
   const esc=v=>String(v??"—").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-  content.innerHTML='<p>إجمالي النتائج المسلّمة: <strong>'+rows.length+'</strong></p>'+
-   (rows.length?'<div class="table-scroll"><table class="question-preview"><thead><tr><th>اسم الطالب</th><th>المادة</th><th>المعلم</th><th>العلامة</th><th>الصحيحة</th><th>الخاطئة</th><th>تاريخ التسليم</th><th>إجراء</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.student_name)+'</td><td>'+esc(r.subject_name)+'</td><td>'+esc(r.teacher_name)+'</td><td>'+esc(r.score)+' / '+esc(r.total)+'</td><td>'+esc(r.correct_count)+'</td><td>'+esc(r.wrong_count)+'</td><td>'+esc(r.submitted_at?new Date(r.submitted_at).toLocaleString("ar-PS"):"—")+'</td><td><button type="button" class="outline-btn" style="color:#b42318;border-color:#b42318" onclick="deletePublicExamResult(\''+esc(r.id)+'\')">حذف</button></td></tr>').join("")+'</tbody></table></div>':'<p class="upload-status">لا توجد نتائج مسلّمة في الحساب الحالي.</p>');
+  const isAdmin=currentProfile?.role==="admin";
+  content.innerHTML='<p>عدد النتائج في المواد المسندة: <strong>'+rows.length+'</strong></p>'+
+   (rows.length?'<div class="table-scroll"><table class="question-preview"><thead><tr><th>اسم الطالب</th><th>المادة</th><th>المعلم</th><th>العلامة</th><th>الصحيحة</th><th>الخاطئة</th><th>تاريخ التسليم</th>'+(isAdmin?'<th>إجراء</th>':'')+'</tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.student_name)+'</td><td>'+esc(r.subject_name)+'</td><td>'+esc(r.teacher_name)+'</td><td>'+esc(r.score)+' / '+esc(r.total)+'</td><td>'+esc(r.correct_count)+'</td><td>'+esc(r.wrong_count)+'</td><td>'+esc(r.submitted_at?new Date(r.submitted_at).toLocaleString("ar-PS"):"—")+'</td>'+(isAdmin?'<td><button type="button" class="outline-btn" onclick="deletePublicExamResult(\''+esc(r.id)+'\')">حذف</button></td>':'')+'</tr>').join("")+'</tbody></table></div>':'<p class="upload-status">لا توجد نتائج مسلّمة في موادك حتى الآن.</p>');
  }catch(e){
   console.error("public_exam_staff_results:",e);
   content.innerHTML='<p class="upload-status error"><strong>تعذر تحميل النتائج:</strong> '+String(e.message||e).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</p><p>تم فتح لوحة النتائج بنجاح، لكن خدمة قاعدة البيانات أعادت خطأ. احتفظ بنص هذه الرسالة لتحديد الإصلاح.</p>';
@@ -130,6 +131,7 @@ async function loadPublicStaffResults(){
 }
 
 async function deletePublicExamResult(attemptId){
+ if(currentProfile?.role!=="admin"){toast("حذف النتائج متاح للمدير فقط.");return;}
  if(!attemptId)return;
  if(!confirm("هل أنت متأكد من حذف نتيجة هذا الطالب نهائياً؟ لا يمكن التراجع عن الحذف."))return;
  const content=document.getElementById("publicStaffResultsContent");
