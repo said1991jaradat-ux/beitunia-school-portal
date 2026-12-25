@@ -111,14 +111,14 @@ async function demoLogin(event){
   if(loginRole==="student"&&profile.role!=="student")throw new Error("استخدم بوابة المعلم لهذا الحساب.");
   currentProfile=profile;closeLogin();
   if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();else toast("تعذر تحميل بوابة الامتحانات العامة. حدّث الصفحة.");toast("مرحباً "+profile.full_name);}
-  else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل بقاعدة البيانات المشتركة.");renderExamBuilder();showView("teacher");toast("تم تسجيل الدخول بنجاح.");}
+  else{await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل بقاعدة البيانات المشتركة.");showView("teacher");toast("تم تسجيل الدخول بنجاح.");}
  }catch(err){toast(err.message||"تعذر تسجيل الدخول.");}finally{button.disabled=false;}
 }
 async function signOut(){try{await supabaseClient.auth.signOut();}catch(err){toast("تعذر تسجيل الخروج: "+(err.message||""));return;}currentProfile=null;remoteQuestionRows=[];window.location.replace(window.location.pathname+"?student=1&refresh=16");}
 async function restoreAuthSession(){
  if(!supabaseClient){setQuestionAccess("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");return;}
  const {data:{session}}=await supabaseClient.auth.getSession();
- if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;try{if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل.");renderExamBuilder();}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
+ if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;try{if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل.");}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
  supabaseClient.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();}});
  setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();
 }
