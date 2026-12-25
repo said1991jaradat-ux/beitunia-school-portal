@@ -1,4 +1,6 @@
 -- تحديث نظام الامتحانات العامة: اسم الطالب، المعلم، وسجل النتائج الخاص بالطالب
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 begin;
 
 alter table public.public_exam_attempts
@@ -50,7 +52,7 @@ begin
   )
   select p_subject_id,array_agg(id),p_question_count*60,btrim(p_student_name),
          coalesce(nullif(btrim(p_teacher_name),''),'لم يُحدد اسم المعلم بعد'),
-         digest(convert_to(p_student_key,'UTF8'),'sha256')
+         extensions.digest(convert_to(p_student_key,'UTF8'),'sha256')
   from (
     select id from public.questions
     where subject_id=p_subject_id and is_active=true and question_type='mcq'
@@ -86,7 +88,7 @@ begin
   if p_student_key is null or length(p_student_key) < 20 or length(p_student_key) > 200 then
     raise exception 'تعذر التحقق من سجل الطالب.';
   end if;
-  v_hash := digest(convert_to(p_student_key,'UTF8'),'sha256');
+  v_hash := extensions.digest(convert_to(p_student_key,'UTF8'),'sha256');
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'student_name',a.student_name,
