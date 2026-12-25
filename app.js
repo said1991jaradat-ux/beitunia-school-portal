@@ -488,7 +488,7 @@ async function saveTeacherMaterial(event){
  button.disabled=true;status.textContent="جارٍ حفظ المحتوى...";let uploadedPath=null;
  try{
   let file_path=old?.file_path||null;
-  if(file){const safeName=file.name.replace(/[^\p{L}\p{N}._-]+/gu,"_");uploadedPath=subject_id+"/"+currentProfile.id+"/"+Date.now()+"_"+safeName;
+  if(file){const extension=(file.name.match(/\.([a-zA-Z0-9]{1,10})$/)||[])[1]||"bin";uploadedPath=subject_id+"/"+currentProfile.id+"/"+Date.now()+"_file."+extension.toLowerCase();
    const {error:uploadError}=await supabaseClient.storage.from("learning-materials").upload(uploadedPath,file,{upsert:false,contentType:file.type||undefined});
    if(uploadError)throw uploadError;file_path=uploadedPath;
   }
