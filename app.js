@@ -212,9 +212,9 @@ async function demoLogin(event){
 async function signOut(){try{await supabaseClient.auth.signOut();}catch(err){toast("تعذر تسجيل الخروج: "+(err.message||""));return;}currentProfile=null;remoteQuestionRows=[];window.location.replace(window.location.pathname+"?student=1&refresh=16");}
 async function restoreAuthSession(){
  if(!supabaseClient){setQuestionAccess("تعذر تحميل مكتبة الاتصال بقاعدة البيانات.");return;}
+ supabaseClient.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){openPasswordChange(false);}if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();}});
  const {data:{session}}=await supabaseClient.auth.getSession();
  if(session){const {data:profile}=await supabaseClient.from("profiles").select("id,full_name,role,branch,must_change_password").eq("id",session.user.id).maybeSingle();if(profile){currentProfile=profile;try{if(profile.must_change_password){openPasswordChange(true);}else if(["teacher","admin"].includes(profile.role)){await loadRemoteSubjects();await loadRemoteQuestionBank();setQuestionAccess("مرحباً "+profile.full_name+"، بنك الأسئلة متصل.");}else if(profile.role==="student"){showView("student");if(typeof window.loadPublicExamSubjects==="function")await window.loadPublicExamSubjects();}}catch(err){toast("تعذر تحميل البيانات: "+err.message);}}}
- supabaseClient.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY"){openPasswordChange(false);}if(event==="SIGNED_OUT"){currentProfile=null;remoteQuestionRows=[];setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();}});
  setQuestionAccess();refreshSavedQuestionCount();renderQuestionBank();
 }
 
