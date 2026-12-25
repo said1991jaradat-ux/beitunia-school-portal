@@ -58,7 +58,8 @@
   </section>
 
   <section id="teacher" class="view">
-    <div class="page-heading"><div><span class="eyebrow">بوابة المعلم</span><h1>إدارة المحتوى والامتحانات</h1><p>مساحة المعلم لإدارة المواد وبنك الأسئلة والاختبارات.</p></div></div>
+    <div class="page-heading"><div><span class="eyebrow">بوابة المعلم</span><h1>إدارة المحتوى والامتحانات</h1><p>مساحة المعلم لإدارة المواد وبنك الأسئلة والاختبارات.</p></div><button type="button" class="outline-btn" id="publicStaffResultsButton" onclick="loadPublicStaffResults()">نتائج الطلبة</button></div>
+    <section id="publicStaffResults" class="question-bank-panel" hidden style="margin:24px 0"><h2>نتائج الطلبة</h2><div id="publicStaffResultsContent"><p>اضغط «نتائج الطلبة» لعرض النتائج المحفوظة.</p></div></section>
     <div class="teacher-features">
       <div>📚 <strong>إدارة المواد</strong><span>رفع الكتب والملفات والشروحات.</span></div>
       <div>🧠 <strong>بنك الأسئلة</strong><span>تصنيف الأسئلة حسب المادة والوحدة والدرس.</span></div>
@@ -89,5 +90,5 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="app.js?v=20261225-4"></script>
-<script src="public-exams.js?v=20261225-10"></script>
+<script src="public-exams.js?v=20261225-11"></script>
 </body></html>
