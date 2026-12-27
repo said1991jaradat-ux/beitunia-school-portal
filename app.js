@@ -32,15 +32,28 @@ function renderMaterials(list=materials){
  }).join("");
 }
 async function loadPublicTeacherNames(){
- if(!supabaseClient)return;
+ const manualNames={"الثقافة العلمية":["غادة براهمة"]};
+ const applyManualNames=()=>{
+  Object.entries(manualNames).forEach(([subject,names])=>{
+   const current=publicTeacherNamesBySubject[subject]||[];
+   publicTeacherNamesBySubject[subject]=[...new Set([...current,...names])];
+  });
+ };
+ applyManualNames();
+ if(!supabaseClient){renderMaterials();return;}
  try{
   const {data,error}=await supabaseClient.rpc("public_subject_teacher_names");
   if(error)throw error;
   publicTeacherNamesBySubject={};
   (data||[]).forEach(row=>{publicTeacherNamesBySubject[row.subject_name]=row.teacher_names||[];});
+  applyManualNames();
   const q=(document.getElementById("materialSearch")?.value||"").trim(),branch=document.getElementById("branchFilter")?.value||"all";
   renderMaterials(materials.filter(m=>(m.name.includes(q)||m.desc.includes(q))&&(branch==="all"||m.branch===branch)));
- }catch(err){console.warn("تعذر تحميل أسماء المعلمين:",err.message);}
+ }catch(err){
+  applyManualNames();
+  console.warn("تعذر تحميل أسماء المعلمين:",err.message);
+  renderMaterials();
+ }
 }
 function filterMaterials(){const q=(document.getElementById("materialSearch")?.value||"").trim();const b=document.getElementById("branchFilter")?.value||"all";renderMaterials(materials.filter(m=>(m.name.includes(q)||m.desc.includes(q))&&(b==="all"||m.branch===b)));}
 async function openPublicSubjectMaterials(subjectName){
