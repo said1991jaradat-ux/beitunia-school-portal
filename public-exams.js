@@ -51,7 +51,7 @@ async function loadPublicExamSubjects(){
   const {data,error}=await supabaseClient.rpc("public_exam_subjects");if(error)throw error;
   const raw=Array.isArray(data)?data:(typeof data==="string"?JSON.parse(data):data&&Array.isArray(data.subjects)?data.subjects:null);
   if(!Array.isArray(raw))throw new Error("تعذر قراءة قائمة المواد من قاعدة البيانات.");
-  const teacherMap={"اللغة العربية":"عبد الرحمن انجاص","اللغة الإنجليزية":"تيسير ابو العجين","التكنولوجيا":"سعيد جرادات"};
+  const teacherMap={"اللغة العربية":"عبد الرحمن انجاص","اللغة الإنجليزية":"تيسير ابو العجين","الثقافة العلمية":"غادة براهمة","التكنولوجيا":"سعيد جرادات"};
   publicSubjects=raw.map(s=>({id:s.id||s.subject_id||s.subject_uuid,name:s.name||s.subject_name||s.title,teacher:s.teacher_name||teacherMap[s.name||s.subject_name||s.title]||"لم يُحدد اسم المعلم بعد",question_count:Number(s.question_count??s.available_questions??s.questions_count??0)})).filter(s=>s.id&&s.name&&Number.isFinite(s.question_count)&&s.question_count>0);
   renderPublicSubjectCards();
  }catch(e){
